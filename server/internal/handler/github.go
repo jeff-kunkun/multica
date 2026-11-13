@@ -362,12 +362,12 @@ func rollupToConclusion(rollup pgtype.Text, failed, running, passed int64) *stri
 
 // githubAppSlug returns the GitHub App slug used to build the install URL.
 // Empty when the integration is not configured for this deployment.
-func githubAppSlug() string { return strings.TrimSpace(os.Getenv("GITHUB_APP_SLUG")) }
+func githubAppSlug() string { return kunGitHubEnv("GITHUB_APP_SLUG") /* kunpatch 16 */ }
 
 // githubWebhookSecret is shared by webhook verification and state-token signing.
 // We reuse the webhook secret as the state HMAC key so operators only need to
 // configure one value.
-func githubWebhookSecret() string { return strings.TrimSpace(os.Getenv("GITHUB_WEBHOOK_SECRET")) }
+func githubWebhookSecret() string { return kunGitHubEnv("GITHUB_WEBHOOK_SECRET") /* kunpatch 16 */ }
 
 // isGitHubConfigured returns true only when BOTH the install slug and the
 // webhook secret are set. The Connect button uses this single flag, so the
@@ -379,8 +379,8 @@ func isGitHubConfigured() bool { return githubAppSlug() != "" && githubWebhookSe
 // installation, but browsing its repositories also requires App JWT
 // credentials so the server can mint a short-lived installation token.
 func isGitHubRepositoryBrowseConfigured() bool {
-	return strings.TrimSpace(os.Getenv("GITHUB_APP_ID")) != "" &&
-		strings.TrimSpace(os.Getenv("GITHUB_APP_PRIVATE_KEY")) != ""
+	return kunGitHubEnv("GITHUB_APP_ID") != "" && // kunpatch 16
+		kunGitHubEnv("GITHUB_APP_PRIVATE_KEY") != "" // kunpatch 16
 }
 
 // signState produces an opaque token that binds a workspace ID to the
@@ -658,8 +658,8 @@ func fetchInstallationAccount(ctx context.Context, installationID int64) (login,
 // `now` is injected for deterministic tests; production callers pass
 // time.Now().
 func signGitHubAppJWT(now time.Time) (string, error) {
-	appID := strings.TrimSpace(os.Getenv("GITHUB_APP_ID"))
-	pemKey := strings.TrimSpace(os.Getenv("GITHUB_APP_PRIVATE_KEY"))
+	appID := kunGitHubEnv("GITHUB_APP_ID")           // kunpatch 16
+	pemKey := kunGitHubEnv("GITHUB_APP_PRIVATE_KEY") // kunpatch 16
 	if appID == "" || pemKey == "" {
 		return "", nil
 	}
