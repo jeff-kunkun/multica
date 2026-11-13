@@ -24,6 +24,7 @@ import { workspaceKeys } from "@multica/core/workspace/queries";
 import { api } from "@multica/core/api";
 import type { User } from "@multica/core/types";
 import { useT } from "../i18n";
+import { KunPasswordForm, useKunPasswordConfig } from "./kun-password-form"; // kunpatch 01
 
 // Types
 
@@ -104,6 +105,7 @@ export function LoginPage({
 }: LoginPageProps) {
   const { t } = useT("auth");
   const qc = useQueryClient();
+  const kunPasswordConfig = useKunPasswordConfig(); // kunpatch 01
   const [step, setStep] = useState<"email" | "code" | "cli_confirm">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -404,6 +406,9 @@ export function LoginPage({
       </div>
     );
   }
+
+  // kunpatch 01: shared web/Desktop password form; preserve official CLI confirmation above.
+  if (kunPasswordConfig?.password_auth) return <KunPasswordForm config={kunPasswordConfig} logo={logo} extra={extra} onSuccess={onSuccess} onTokenObtained={onTokenObtained} onGoogleLogin={google || onGoogleLogin ? handleGoogleLogin : undefined} onCliToken={cliCallback ? (token) => redirectToCliCallback(cliCallback.url, token, cliCallback.state) : undefined} />;
 
   // Email step
 

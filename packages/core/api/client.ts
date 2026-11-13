@@ -3,6 +3,7 @@ import { makeKunIssueActions } from "./kun-issue-actions"; // kunpatch 25
 import { makeKunLogExport } from "./kun-log-export"; // kunpatch 31
 import { kunProgressTitleApi } from "./kun-progress-title"; // kunpatch 07
 import { kunAccountSwitchEnabled } from "../agents/kun-accounts"; // kunpatch 09
+import { kunResetMemberPassword } from "./kun-password"; // kunpatch 01
 import { AgentRuntimeSchema, EMPTY_RUNTIME } from "../runtimes/schema";
 import type { IssueWakeup, IssueWakeupInput, IssueWakeupSummaryRow, PausedWakeup, SystemWakeup, WakeupRun, WorkspaceSystemWakeup } from "../types/issue-wakeup";
 import type { WorkspaceWakeupPage, WorkspaceWakeupFilters } from "../types/issue-wakeup";
@@ -1108,6 +1109,11 @@ export class ApiClient {
       return undefined as T;
     }
     return res.json() as Promise<T>;
+  }
+
+  // kunpatch 01: keep authenticated reset on the official CSRF/session path.
+  kunResetMemberPassword(workspaceID: string, memberID: string) {
+    return kunResetMemberPassword(this.fetchRaw.bind(this), workspaceID, memberID);
   }
 
   // Auth

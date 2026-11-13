@@ -19,6 +19,7 @@ import {
   X,
 } from "@multica/ui/icons";
 import { ActorAvatar } from "../../common/actor-avatar";
+import { KunMemberPasswordReset } from "./kun-member-password-reset"; // kunpatch 01
 import { AppLink, useOptionalNavigation } from "../../navigation";
 import type {
   Invitation,
@@ -921,6 +922,8 @@ export function MembersTab() {
       {currentMember && !canManageWorkspace ? (
         <SettingsReadOnlyNotice wsId={wsId} />
       ) : null}
+      {/* kunpatch 01: optional self-host account recovery. */}
+      <KunMemberPasswordReset key={wsId} workspaceID={wsId} members={members} actor={currentMember} />
       <section className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <SettingsViewTabs

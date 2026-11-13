@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { kunPasswordSession, type KunPasswordSession } from "./kun-password-session"; // kunpatch 01
 import type { User, StorageAdapter } from "../types";
 import { identify as identifyAnalytics, resetAnalytics } from "../analytics";
 import type { ApiClient } from "../api/client";
@@ -25,7 +26,7 @@ export type AuthStatus =
   | "unauthenticated"
   | "recovering";
 
-export interface AuthState {
+export interface AuthState extends KunPasswordSession { // kunpatch 01
   user: User | null;
   isLoading: boolean;
   status: AuthStatus;
@@ -54,6 +55,7 @@ export function createAuthStore(options: AuthStoreOptions) {
     options;
 
   return create<AuthState>((set, get) => ({
+    ...kunPasswordSession(options, set), // kunpatch 01
     user: null,
     isLoading: true,
     status: "authenticating",
