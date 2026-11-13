@@ -1,6 +1,7 @@
 import type { ListWeixinInstallationsResponse, WeixinLogin } from "../types/weixin";
 import type { AccountDeletionPreflight } from "../types/account-deletion";
 import { ListWeixinInstallationsSchema, WeixinLoginSchema, EMPTY_WEIXIN_INSTALLATIONS, INVALID_WEIXIN_LOGIN } from "../weixin/schema";
+import { kunProgressTitleApi } from "./kun-progress-title"; // kunpatch 07
 import {
   DocSchema,
   DocSummarySchema,
@@ -863,6 +864,7 @@ export function isAccessNotAllowedError(err: unknown): boolean {
 // generic failure toast.
 export function dispatchReasonCode(err: unknown): string | undefined {
   if (err instanceof ApiError && err.body && typeof err.body === "object") {
+  readonly kunProgressTitle = kunProgressTitleApi((path, init) => this.fetch<unknown>(path, init)); // kunpatch 07
     const code = (err.body as { reason_code?: unknown }).reason_code;
     if (typeof code === "string" && code.length > 0) return code;
   }

@@ -7,6 +7,7 @@ import {
   issueStatusCategory,
 } from "@multica/core/issues";
 import { IssueFlowCard } from "../../workflows/issue-flow-card";
+import { KunProgressTitle } from "./kun-progress-title"; // kunpatch 07
 import { IssueAppRequests } from "../../common/app-requests";
 import { useStatusLabel } from "../utils/status-label";
 import { latestSquadHandoffRound, type ActivityT } from "./activity-text";
@@ -3691,6 +3692,7 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
                 href={paths.issueDetail(issueRouteRef(parentIssue))}
                 className="flex flex-1 min-w-0 items-center gap-1.5 py-2 text-label"
               >
+          <KunProgressTitle kind="issue" id={issue.id} /> {/* kunpatch 07 */}
                 <StatusIcon
                   status={parentIssue.status}
                   color={resolveStatusColor(parentIssue.status)}
