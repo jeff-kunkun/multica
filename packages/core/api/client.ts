@@ -1,5 +1,6 @@
 import type { ListWeixinInstallationsResponse, WeixinLogin } from "../types/weixin";
 import { makeKunIssueActions } from "./kun-issue-actions"; // kunpatch 25
+import { makeKunLogExport } from "./kun-log-export"; // kunpatch 31
 import type { AccountDeletionPreflight } from "../types/account-deletion";
 import { ListWeixinInstallationsSchema, WeixinLoginSchema, EMPTY_WEIXIN_INSTALLATIONS, INVALID_WEIXIN_LOGIN } from "../weixin/schema";
 import { kunProgressTitleApi } from "./kun-progress-title"; // kunpatch 07
@@ -1265,6 +1266,7 @@ export class ApiClient {
   private token: string | null = null;
   private logger: Logger;
   private options: ApiClientOptions;
+  readonly kunLogExport = makeKunLogExport((path) => this.fetch(path)); // kunpatch 31
 
   constructor(baseUrl: string, options?: ApiClientOptions) {
     this.baseUrl = baseUrl;
