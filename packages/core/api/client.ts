@@ -1,4 +1,5 @@
 import type { ZodType } from "zod";
+import { makeKunIssueActions } from "./kun-issue-actions"; // kunpatch 25
 import { AgentRuntimeSchema, EMPTY_RUNTIME } from "../runtimes/schema";
 import type { IssueWakeup, IssueWakeupInput, IssueWakeupSummaryRow, PausedWakeup, SystemWakeup, WakeupRun, WorkspaceSystemWakeup } from "../types/issue-wakeup";
 import type { WorkspaceWakeupPage, WorkspaceWakeupFilters } from "../types/issue-wakeup";
@@ -860,6 +861,7 @@ function isReplayableBody(body: BodyInit | null | undefined): boolean {
 }
 
 export class ApiClient {
+  readonly kunIssueActions = makeKunIssueActions((path, init) => this.fetch(path, init)); // kunpatch 25
   private baseUrl: string;
   private token: string | null = null;
   private logger: Logger;

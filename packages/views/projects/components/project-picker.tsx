@@ -15,6 +15,7 @@ import {
 } from "../../issues/components/pickers/property-picker";
 import { matchesPinyin } from "../../editor/extensions/pinyin-match";
 import { useT } from "../../i18n";
+import { KunCreateProjectLabel, KunProjectCreate, useKunIssueActions } from "../../modals/kun-issue-actions"; // kunpatch 25
 
 export function ProjectPicker({
   projectId,
@@ -50,6 +51,8 @@ export function ProjectPicker({
   const { data: projects = [] } = useQuery(projectListOptions(wsId));
   const current = projects.find((p) => p.id === projectId);
   const [filter, setFilter] = useState("");
+  const [creating, setCreating] = useState(false); // kunpatch 25
+  const kunEnabled = useKunIssueActions(); // kunpatch 25
   // Normalize to an always-boolean controlled `open`, matching the other
   // pickers (status/priority/assignee/labels). Base UI latches a controlled
   // `open={true}` — a later `undefined` does NOT close it — so callers wiring
@@ -58,7 +61,11 @@ export function ProjectPicker({
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   // A disabled picker can never be open, and no interaction may reopen it.
   const open = disabled ? false : controlledOpen ?? internalOpen;
-  const setOpen = disabled ? () => {} : onOpenChange ?? setInternalOpen;
+  const setOpen = (next: boolean) => { // kunpatch 25
+    if (disabled) return;
+    if (!next) setCreating(false);
+    (onOpenChange ?? setInternalOpen)(next);
+  };
 
   // Client-side filter: substring match plus pinyin so Chinese project names
   // are reachable by latin input (e.g. "sjtmh" → "数据透明化").
@@ -99,6 +106,8 @@ export function ProjectPicker({
           )
         }
       >
+        {/* kunpatch 25 */}
+        {creating && kunEnabled ? <KunProjectCreate initialName={filter} onCancel={() => setCreating(false)} onCreated={(id) => { onUpdate({ project_id: id }); setOpen(false); }} /> : <>
         {/* "No project" — always the first row, search active or not, and the
             only clear entry now that the pill carries no inline ×. Mirrors
             the unassigned row in the assignee picker. */}
@@ -133,6 +142,8 @@ export function ProjectPicker({
           <div className="px-2 py-1.5 text-caption text-muted-foreground">{t(($) => $.picker.empty)}</div>
         )}
         {projects.length > 0 && filtered.length === 0 && query && <PickerEmpty />}
+        {kunEnabled && <PickerItem selected={false} onClick={() => setCreating(true)}><KunCreateProjectLabel /></PickerItem>}
+        </>}
       </PropertyPicker>
     </div>
   );
