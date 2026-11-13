@@ -2184,6 +2184,7 @@ func (d *Daemon) run(ctx context.Context, healthLn net.Listener) error {
 	// workspace sync loop because that one runs on a thirty-minute consistency
 	// interval — far too slow for "install a CLI, see it under Runtimes".
 	go d.agentDiscoveryLoop(ctx)
+	go d.kunCLIFollowLoop(ctx) // kunpatch 21
 
 	taskWakeups := make(chan taskWakeup, 256)
 	go d.taskWakeupLoop(ctx, taskWakeups)
