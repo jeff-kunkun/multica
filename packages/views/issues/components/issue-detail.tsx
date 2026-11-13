@@ -7,6 +7,7 @@ import {
   issueStatusCategory,
 } from "@multica/core/issues";
 import { IssueFlowCard } from "../../workflows/issue-flow-card";
+import { KunProgressTitle } from "./kun-progress-title"; // kunpatch 07
 import { IssueAppRequests } from "../../common/app-requests";
 import { useStatusLabel } from "../utils/status-label";
 import { priorityLabel } from "../utils/priority-label";
@@ -3691,6 +3692,7 @@ export function IssueDetail({ issueId, onDelete, onDone, defaultSidebarOpen = tr
               {issue.title}
             </div>
           )}
+          <KunProgressTitle kind="issue" id={issue.id} /> {/* kunpatch 07 */}
           {titleConflictDraft !== null ? (
             <RevisionConflictCompare
               className="mt-2"

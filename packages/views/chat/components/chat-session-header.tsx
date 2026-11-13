@@ -1,5 +1,7 @@
 "use client";
 
+import { KunProgressTitle } from "../../issues/components/kun-progress-title"; // kunpatch 07
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Settings2, Trash2 } from "@multica/ui/icons";
 import { IconButton } from "@multica/ui/components/common/icon-button";
@@ -277,6 +279,8 @@ export function ChatSessionHeader({
           </DropdownMenu>
         }
       />
+
+      <KunProgressTitle kind="chat" id={session.id} /> {/* kunpatch 07 */}
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
