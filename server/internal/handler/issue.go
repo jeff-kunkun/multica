@@ -343,6 +343,9 @@ func lockIssueForFieldUpdate(ctx context.Context, q *db.Queries, workspaceID pgt
 // after commit.
 func updateIssueStoppingWakeups(ctx context.Context, q *db.Queries, params db.UpdateIssueParams) (db.Issue, []db.AgentTaskQueue, error) {
 	issue, err := q.UpdateIssue(ctx, params)
+	if err == nil {
+		err = kunPersistBlock(ctx, q, &issue)
+	} // kunpatch 17
 	if err != nil || !params.Status.Valid {
 		return issue, nil, err
 	}
@@ -4054,6 +4057,7 @@ func (h *Handler) createIssueRunOutcome(
 // UpdateIssueRequest leaves out blocked_by and remove_blocked_by: they are
 // read only through parseIssueBlockerEdit.
 type UpdateIssueRequest struct {
+	KunBlockFields           // kunpatch 17
 	ExpectedRevision *int64  `json:"expected_revision,omitempty"`
 	Title            *string `json:"title"`
 	// TitleBase is the title adopted by the editor before producing Title. It
@@ -4648,6 +4652,11 @@ func (h *Handler) UpdateIssue(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to resolve project workflow")
 		return
 	}
+	if guarded, ok := h.kunGuardBlock(w, r, prevIssue, params, req.KunBlockFields, callerType); !ok {
+		return
+	} else {
+		r = guarded
+	} // kunpatch 17
 	if params.Status.Valid && params.Status.String != statusKeyForGuard {
 		// A project move remapped the status; guard the key actually written.
 		statusKeyForGuard = params.Status.String

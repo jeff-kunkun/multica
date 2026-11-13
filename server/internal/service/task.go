@@ -5210,6 +5210,7 @@ func (s *TaskService) ExtendTaskPrepareLease(ctx context.Context, taskID, runtim
 
 // MarkTaskWaitingLocalDirectory parks a dispatched task in the
 // waiting_local_directory state while the daemon waits for another in-flight
+	var kunRepeated bool // kunpatch 17
 // task to release the project_resource path lock. reason carries a short
 // human-readable hint (typically the contested path) that the UI surfaces
 // next to the status. Returns the updated row so the daemon can confirm the
@@ -5908,6 +5909,8 @@ func (s *TaskService) failTaskWithTransition(ctx context.Context, taskID pgtype.
 			}
 		}
 		task = t
+		kunAllowed, repeated := s.KunRetryDecision(ctx, t)         // kunpatch 17
+		wantRetry, kunRepeated = wantRetry && kunAllowed, repeated // kunpatch 17
 
 		// Keep resume-unsafe sessions on the task row for observability, but
 		// do not promote them to the chat-level resume pointer.
@@ -6133,6 +6136,7 @@ func (s *TaskService) failTaskWithTransition(ctx context.Context, taskID pgtype.
 				"chat_session_id", util.UUIDToString(existing.ChatSessionID),
 				"agent_id", util.UUIDToString(existing.AgentID),
 				"error", err,
+	s.kunNoteRepeatedFailure(ctx, task, kunRepeated) // kunpatch 17
 			)
 		} else {
 			slog.Warn("fail task failed: task not found",
@@ -6433,6 +6437,9 @@ func hasRunnableSuccessor(ctx context.Context, q *db.Queries, task db.AgentTaskQ
 // Autopilot tasks are NOT auto-retried here; the autopilot scheduler owns
 // its own re-run cadence and we don't want to double-fire it.
 func (s *TaskService) MaybeRetryFailedTask(ctx context.Context, parent db.AgentTaskQueue) (*db.AgentTaskQueue, error) {
+	if allowed, _ := s.KunRetryDecision(ctx, parent); !allowed {
+		return nil, nil
+	} // kunpatch 17
 	if parent.Status != "failed" {
 		return nil, nil
 	}
