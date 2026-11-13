@@ -2770,6 +2770,9 @@ func (h *Handler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "failed to lock agent")
 			return
 		}
+		if !h.kunCheckFallbackBinding(w, r, updateQueries, locked, runtime) { // kunpatch 21
+			return
+		}
 		if locked.RuntimeID != runtime.ID {
 			reassignment, err := updateQueries.ReassignPendingAgentTasksToRuntime(r.Context(), db.ReassignPendingAgentTasksToRuntimeParams{
 				AgentID:      existing.ID,
