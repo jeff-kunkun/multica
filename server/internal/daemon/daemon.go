@@ -4675,6 +4675,7 @@ func (d *Daemon) runHeartbeatTick(ctx context.Context, rid string) bool {
 // Each action is dispatched in its own goroutine so a slow handler cannot
 // block subsequent heartbeats.
 func (d *Daemon) handleHeartbeatActions(ctx context.Context, runtimeID string, resp *HeartbeatResponse) {
+	d.kunScheduleAccounts(ctx, runtimeID) // kunpatch 09
 	if resp == nil {
 		return
 	}
@@ -8933,6 +8934,9 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		agentCustomEnv = task.Agent.CustomEnv
 	}
 	layerCustomEnvAndHermesHome(agentEnv, agentCustomEnv, env.HermesHome, d.logger)
+	if err := d.kunPrepareTaskAccount(provider, task, agentEnv); err != nil { // kunpatch 09
+		return TaskResult{}, err
+	}
 	if provider == "reasonix" {
 		reasonixStateHome, err := prepareReasonixTaskStateHome(d.cfg.Profile, task.RuntimeID, task.AgentID)
 		if err != nil {
@@ -9340,6 +9344,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			result, tools = d.repairWorktreeDelivery(ctx, backend, execOpts, result, tools, problem, env, taskLog, task.ID, &msgSeq)
 		}
 	}
+	d.kunRecordTaskAccount(provider, agentEnv, result) // kunpatch 09
 	phaseRecorder.Mark(taskPhaseTurnCompleted)
 
 	// MUL-8188: a resumed run that was cancelled after minutes of total

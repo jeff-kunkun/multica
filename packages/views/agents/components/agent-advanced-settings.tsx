@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { KunAccountSwitch } from "./kun-account-switch"; // kunpatch 09
 import type { Agent, AgentRuntime, MemberWithUser } from "@multica/core/types";
 import { providerSupportsMcpConfig } from "@multica/core/agents";
 import { useFeatureEnabled } from "@multica/core/config";
@@ -277,7 +278,10 @@ export function AgentAdvancedSettings({
                     />
                   )}
                   {active.id === "env" && (
-                    <EnvTab agent={agent} onDirtyChange={setDirty} />
+                    <>
+                      <KunAccountSwitch agent={agent} runtime={runtime} canEdit={canEdit} onUpdate={onUpdate} /> {/* kunpatch 09 */}
+                      <EnvTab agent={agent} onDirtyChange={setDirty} />
+                    </>
                   )}
                   {active.id === "custom_args" && (
                     <CustomArgsTab
