@@ -5210,7 +5210,6 @@ func (s *TaskService) ExtendTaskPrepareLease(ctx context.Context, taskID, runtim
 
 // MarkTaskWaitingLocalDirectory parks a dispatched task in the
 // waiting_local_directory state while the daemon waits for another in-flight
-	var kunRepeated bool // kunpatch 17
 // task to release the project_resource path lock. reason carries a short
 // human-readable hint (typically the contested path) that the UI surfaces
 // next to the status. Returns the updated row so the daemon can confirm the
@@ -5870,6 +5869,7 @@ func (s *TaskService) failTaskWithTransition(ctx context.Context, taskID pgtype.
 		}
 	}
 
+	var kunRepeated bool // kunpatch 17
 	var task db.AgentTaskQueue
 	var retried *db.AgentTaskQueue
 	var queuedChat []db.AgentTaskQueue
@@ -6136,7 +6136,6 @@ func (s *TaskService) failTaskWithTransition(ctx context.Context, taskID pgtype.
 				"chat_session_id", util.UUIDToString(existing.ChatSessionID),
 				"agent_id", util.UUIDToString(existing.AgentID),
 				"error", err,
-	s.kunNoteRepeatedFailure(ctx, task, kunRepeated) // kunpatch 17
 			)
 		} else {
 			slog.Warn("fail task failed: task not found",
@@ -6149,6 +6148,7 @@ func (s *TaskService) failTaskWithTransition(ctx context.Context, taskID pgtype.
 
 	slog.Warn("task failed", "task_id", util.UUIDToString(task.ID), "issue_id", util.UUIDToString(task.IssueID), "error", errMsg, "failure_reason", failureReason)
 	s.captureTaskFailed(ctx, task)
+	s.kunNoteRepeatedFailure(ctx, task, kunRepeated) // kunpatch 17
 	s.publishRequeuedChatTasks(ctx, queuedChat)
 
 	// The auto-retry child (if any) was created inside the transaction above so

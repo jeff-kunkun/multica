@@ -1,4 +1,5 @@
 import { app } from "electron";
+import { kunDesktopDefault, kunDesktopEnabled } from "./kun-desktop-settings"; // kunpatch 27
 import { readFile } from "fs/promises";
 import { join } from "path";
 import {
@@ -29,7 +30,7 @@ export async function loadRuntimeConfig(options: {
     return { ok: true, config: parseRuntimeConfig(raw) };
   } catch (err) {
     if (isMissingFileError(err)) {
-      return { ok: true, config: { ...DEFAULT_RUNTIME_CONFIG } };
+      return kunDesktopEnabled() ? kunDesktopDefault() : { ok: true, config: { ...DEFAULT_RUNTIME_CONFIG } }; // kunpatch 27
     }
     return {
       ok: false,

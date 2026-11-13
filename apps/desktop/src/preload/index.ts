@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { electronAPI } from "@electron-toolkit/preload";
 import type { RuntimeConfigResult } from "../shared/runtime-config";
+import { kunExposeDesktopSettings } from "./kun-desktop-settings"; // kunpatch 27
 import type { FreezeBreadcrumb } from "../shared/freeze-breadcrumb";
 import type {
   ManualUpdateCheckResult,
@@ -657,6 +658,8 @@ const updaterAPI = {
   checkForUpdates: (): Promise<ManualUpdateCheckResult> =>
     ipcRenderer.invoke("updater:check"),
 };
+
+kunExposeDesktopSettings(); // kunpatch 27
 
 if (process.contextIsolated) {
   contextBridge.exposeInMainWorld("electron", electronAPI);

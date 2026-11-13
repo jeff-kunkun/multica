@@ -1,4 +1,5 @@
 import { LoginPage } from "@multica/views/auth";
+import { KunDesktopSettings } from "../components/kun-desktop-settings"; // kunpatch 27
 import { DragStrip } from "@multica/views/platform";
 import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
 
@@ -20,6 +21,7 @@ export function DesktopLoginPage() {
         }}
         onGoogleLogin={handleGoogleLogin}
       />
+      <KunDesktopSettings compact /> {/* kunpatch 27 */}
     </div>
   );
 }
