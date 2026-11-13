@@ -1,5 +1,6 @@
 import type { ZodType } from "zod";
 import { makeKunIssueActions } from "./kun-issue-actions"; // kunpatch 25
+import { makeKunLogExport } from "./kun-log-export"; // kunpatch 31
 import { AgentRuntimeSchema, EMPTY_RUNTIME } from "../runtimes/schema";
 import type { IssueWakeup, IssueWakeupInput, IssueWakeupSummaryRow, PausedWakeup, SystemWakeup, WakeupRun, WorkspaceSystemWakeup } from "../types/issue-wakeup";
 import type { WorkspaceWakeupPage, WorkspaceWakeupFilters } from "../types/issue-wakeup";
@@ -866,6 +867,7 @@ export class ApiClient {
   private token: string | null = null;
   private logger: Logger;
   private options: ApiClientOptions;
+  readonly kunLogExport = makeKunLogExport((path) => this.fetch(path)); // kunpatch 31
 
   constructor(baseUrl: string, options?: ApiClientOptions) {
     this.baseUrl = baseUrl;

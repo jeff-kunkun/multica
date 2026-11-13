@@ -109,6 +109,7 @@ import { formatBytes } from "../format-bytes";
 import "../../editor/styles/code.css";
 import "./task-transcript.css";
 import { TooltipHint } from "@multica/ui/components/common/tooltip-hint";
+import { KunLogExportButton } from "./kun-log-export"; // kunpatch 31
 
 // The run surface, read in four layers: what happened (header), what it
 // produced (outcome), where the time went (timeline), and the evidence (steps).
@@ -1189,6 +1190,7 @@ export function AgentTranscriptDialog({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+          <KunLogExportButton taskId={task.id} /> {/* kunpatch 31 */}
           {/* Sort and copy are the run-level actions nobody needs on the way
               in, so they live behind one overflow control instead of two
               permanent buttons. */}
