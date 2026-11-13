@@ -11134,6 +11134,7 @@ func (d *Daemon) repairWorktreeDelivery(ctx context.Context, backend agent.Backe
 	// ends, so its receipt honestly reads "run ended before delivery" and the
 	// author can resend it (MUL-8139 review).
 	opts.EnableTaskSupplement = false
+	ctx = kunDisableRunInput(ctx) // kunpatch 18: repair turns do not accept input
 	if opts.Timeout <= 0 || opts.Timeout > worktreeRepairTimeout {
 		opts.Timeout = worktreeRepairTimeout
 	}
@@ -11340,7 +11341,7 @@ func (d *Daemon) executeAndDrain(ctx context.Context, backend agent.Backend, pro
 	agentCtx, agentCancel := context.WithCancel(ctx)
 	defer agentCancel()
 
-	session, err := backend.Execute(agentCtx, prompt, opts)
+	session, err := kunInputBackend(agentCtx, backend).Execute(agentCtx, prompt, opts) // kunpatch 18
 	if err != nil {
 		// One provider-agnostic boundary for launches: every backend's
 		// cmd.Start() failure arrives here, so diagnosing ENOEXEC at this point
@@ -11350,6 +11351,7 @@ func (d *Daemon) executeAndDrain(ctx context.Context, backend agent.Backend, pro
 		taskLog.Debug("backend execute returned error", "error", err)
 		return agent.Result{}, 0, err
 	}
+	defer d.kunRunInput(agentCtx, backend, session, taskID)() // kunpatch 18
 	// An unconfirmed cleanup is not necessarily final: record what a later
 	// check can still settle (process_cleanup_watch.go). When the result was
 	// never handed over, the backend's own cleanup may still conclude on it.
