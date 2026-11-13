@@ -110,6 +110,7 @@ import { LabelChip } from "../../labels/label-chip";
 import { IssueAgentActivityIndicator } from "./issue-agent-activity-indicator";
 import { SubIssuesAgentWorkingChip } from "./sub-issues-agent-working-chip";
 import { IssueProjectPicker } from "../../projects/components/issue-project-picker";
+import { KunChildSummary } from "../../modals/kun-issue-actions"; // kunpatch 25
 import { IssuePropertyPills } from "./issue-property-pills";
 import { LocalDirectoryHint } from "../../projects/components/local-directory-hint";
 import { revealElement, useNewRunIds } from "./use-run-comment-motion";
@@ -4590,7 +4591,7 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
                   </div>
                   {/* issue.id, not the route param — the endpoint takes a
                       UUID and the route may carry a human-readable id. */}
-                  {!guest && <SubIssuesAgentWorkingChip parentIssueId={issue.id} />}
+                  {!guest && <><SubIssuesAgentWorkingChip parentIssueId={issue.id} /><KunChildSummary children={childIssues} />{/* kunpatch 25 */}</>}
                   {!guest && <Checkbox
                     checked={allChildrenSelected}
                     indeterminate={someChildrenSelected && !allChildrenSelected}

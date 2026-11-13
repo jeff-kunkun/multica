@@ -59,6 +59,7 @@ import { useShortcut } from "@multica/core/shortcuts";
 import { ShortcutKeycaps } from "../common/shortcut-keycaps";
 import { StatusIcon, StatusPicker, PriorityIcon, PriorityPicker, StagePicker, AssigneePicker, StartDatePicker, DueDatePicker, LabelPicker } from "../issues/components";
 import { useRecordAssigneePick } from "../issues/components/pickers/assignee-picker";
+import { KunSimilarIssues } from "./kun-issue-actions"; // kunpatch 25
 import { maxSiblingStage } from "../issues/components/pickers/stage-picker";
 import { ProjectPicker } from "../projects/components/project-picker";
 import { CreateRunHint } from "../issues/components/create-run-hint";
@@ -1141,6 +1142,7 @@ export function ManualCreatePanel({
               />
             </div>
 
+            <KunSimilarIssues title={title} projectId={projectId} /> {/* kunpatch 25 */}
             {/* Description — takes remaining space */}
             <div
               {...descDropZoneProps}

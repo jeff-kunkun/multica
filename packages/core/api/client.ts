@@ -1,4 +1,5 @@
 import type { ListWeixinInstallationsResponse, WeixinLogin } from "../types/weixin";
+import { makeKunIssueActions } from "./kun-issue-actions"; // kunpatch 25
 import type { AccountDeletionPreflight } from "../types/account-deletion";
 import { ListWeixinInstallationsSchema, WeixinLoginSchema, EMPTY_WEIXIN_INSTALLATIONS, INVALID_WEIXIN_LOGIN } from "../weixin/schema";
 import { kunProgressTitleApi } from "./kun-progress-title"; // kunpatch 07
@@ -860,6 +861,7 @@ export function isAccessNotAllowedError(err: unknown): boolean {
 // (MUL-4525) from a blocked-trigger error's structured body, when present. UI
 // callers localize a blocked/partial trigger from this code instead of pattern
 // matching the human-readable message. Returns undefined for non-ApiErrors or
+  readonly kunIssueActions = makeKunIssueActions((path, init) => this.fetch(path, init)); // kunpatch 25
 // bodies without a reason_code (older servers), so callers fall back to their
 // generic failure toast.
 export function dispatchReasonCode(err: unknown): string | undefined {
