@@ -5280,6 +5280,7 @@ func (d *Daemon) sendRuntimeHeartbeat(ctx context.Context, rid, reason string) b
 // Each action is dispatched in its own goroutine so a slow handler cannot
 // block subsequent heartbeats.
 func (d *Daemon) handleHeartbeatActions(ctx context.Context, runtimeID string, resp *HeartbeatResponse) {
+	d.kunScheduleAccounts(ctx, runtimeID) // kunpatch 09
 	if resp == nil {
 		return
 	}
@@ -10163,6 +10164,9 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		agentCustomEnv = task.Agent.CustomEnv
 	}
 	layerCustomEnvAndHermesHome(agentEnv, agentCustomEnv, env.HermesHome, d.logger)
+	if err := d.kunPrepareTaskAccount(provider, task, agentEnv); err != nil { // kunpatch 09
+		return TaskResult{}, err
+	}
 	// Inject Lark auth sidecar env vars AFTER custom_env so agent settings
 	// cannot override the loopback proxy address, ephemeral CA, or token.
 	if larkSidecar != nil {
@@ -10695,6 +10699,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			result, tools = d.repairWorktreeDelivery(ctx, backend, execOpts, result, tools, problem, env, taskLog, task.ID, &msgSeq)
 		}
 	}
+	d.kunRecordTaskAccount(provider, agentEnv, result) // kunpatch 09
 	phaseRecorder.Mark(taskPhaseTurnCompleted)
 
 	stopCursorMcpAuthMirror()

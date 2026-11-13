@@ -2,6 +2,7 @@ import type { ListWeixinInstallationsResponse, WeixinLogin } from "../types/weix
 import { makeKunIssueActions } from "./kun-issue-actions"; // kunpatch 25
 import { makeKunLogExport } from "./kun-log-export"; // kunpatch 31
 import type { AccountDeletionPreflight } from "../types/account-deletion";
+import { kunAccountSwitchEnabled } from "../agents/kun-accounts"; // kunpatch 09
 import { ListWeixinInstallationsSchema, WeixinLoginSchema, EMPTY_WEIXIN_INSTALLATIONS, INVALID_WEIXIN_LOGIN } from "../weixin/schema";
 import { kunProgressTitleApi } from "./kun-progress-title"; // kunpatch 07
 import {
@@ -865,6 +866,7 @@ export function isAccessNotAllowedError(err: unknown): boolean {
   readonly kunIssueActions = makeKunIssueActions((path, init) => this.fetch(path, init)); // kunpatch 25
 // bodies without a reason_code (older servers), so callers fall back to their
 // generic failure toast.
+  kunAccountSwitchEnabled = () => kunAccountSwitchEnabled((path) => this.fetch<unknown>(path)); // kunpatch 09
 export function dispatchReasonCode(err: unknown): string | undefined {
   if (err instanceof ApiError && err.body && typeof err.body === "object") {
   readonly kunProgressTitle = kunProgressTitleApi((path, init) => this.fetch<unknown>(path, init)); // kunpatch 07
