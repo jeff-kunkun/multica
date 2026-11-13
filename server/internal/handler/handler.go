@@ -618,6 +618,7 @@ func New(queries *db.Queries, txStarter txStarter, hub *realtime.Hub, bus *event
 	// unconditionally but inert (every trigger no-ops) when the App private key
 	// is unconfigured, so the feature degrades cleanly. main.go calls
 	// h.PRRefresh.Start(ctx) to launch its worker pool + TTL sweeper.
+	h.kunLoadAppCredential() // kunpatch 16
 	ghClient, err := ghsnapshot.NewClientFromEnv()
 	if err != nil {
 		// Malformed key is operator-actionable; the pipeline stays disabled.
