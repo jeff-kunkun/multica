@@ -33,6 +33,7 @@ import { useT } from "@multica/views/i18n";
 import { Download, Server } from "@multica/ui/icons";
 import { DaemonSettingsTab } from "./components/daemon-settings-tab";
 import { UpdatesSettingsTab } from "./components/updates-settings-tab";
+import { kunDesktopSettingsTabs } from "./components/kun-desktop-settings"; // kunpatch 27
 import { WorkspaceRouteLayout } from "./components/workspace-route-layout";
 import { DesktopRouteErrorPage } from "./components/route-error-page";
 import { IssueViewUrlSync } from "./platform/issue-view-tabs";
@@ -51,6 +52,7 @@ function DesktopSettingsRoute() {
   return (
     <SettingsPage
       extraDeviceTabs={[
+        ...kunDesktopSettingsTabs(), // kunpatch 27
         {
           value: "daemon",
           label: t(($) => $.desktop.daemon.title),
