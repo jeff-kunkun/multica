@@ -1,5 +1,6 @@
 import type { LocaleResources } from "@multica/core/i18n";
 import koDocs from "./ko/docs.json";
+import kunPassword from "./ko/kun-password.json"; // kunpatch 01
 import koCommon from "./ko/common.json";
 import koAuth from "./ko/auth.json";
 import koSettings from "./ko/settings.json";
@@ -28,6 +29,7 @@ import koBilling from "./ko/billing.json";
 
 const resources: LocaleResources = {
   docs: koDocs,
+  "kun-password": kunPassword, // kunpatch 01
   common: koCommon,
   auth: koAuth,
   settings: koSettings,

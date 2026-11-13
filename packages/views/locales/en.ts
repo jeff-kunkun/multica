@@ -1,5 +1,6 @@
 import type { LocaleResources } from "@multica/core/i18n";
 import enDocs from "./en/docs.json";
+import kunPassword from "./en/kun-password.json"; // kunpatch 01
 import enCommon from "./en/common.json";
 import enAuth from "./en/auth.json";
 import enSettings from "./en/settings.json";
@@ -28,6 +29,7 @@ import enBilling from "./en/billing.json";
 
 const resources: LocaleResources = {
   docs: enDocs,
+  "kun-password": kunPassword, // kunpatch 01
   common: enCommon,
   auth: enAuth,
   settings: enSettings,

@@ -1,5 +1,6 @@
 import type { LocaleResources } from "@multica/core/i18n";
 import zhHantDocs from "./zh-Hant/docs.json";
+import kunPassword from "./zh-Hant/kun-password.json"; // kunpatch 01
 import zhHantCommon from "./zh-Hant/common.json";
 import zhHantAuth from "./zh-Hant/auth.json";
 import zhHantSettings from "./zh-Hant/settings.json";
@@ -28,6 +29,7 @@ import zhHantBilling from "./zh-Hant/billing.json";
 
 const resources: LocaleResources = {
   docs: zhHantDocs,
+  "kun-password": kunPassword, // kunpatch 01
   common: zhHantCommon,
   auth: zhHantAuth,
   settings: zhHantSettings,

@@ -6,6 +6,7 @@ import "i18next";
 import "@multica/ui/i18n-types";
 import type common from "../locales/en/common.json";
 import type auth from "../locales/en/auth.json";
+import type kunPassword from "../locales/en/kun-password.json"; // kunpatch 01
 import type settings from "../locales/en/settings.json";
 import type issues from "../locales/en/issues.json";
 import type agents from "../locales/en/agents.json";
@@ -48,6 +49,7 @@ declare global {
     docs: typeof docs;
     common: typeof common;
     auth: typeof auth;
+    "kun-password": typeof kunPassword; // kunpatch 01
     settings: typeof settings;
     issues: typeof issues;
     agents: typeof agents;

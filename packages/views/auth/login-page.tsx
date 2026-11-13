@@ -45,6 +45,7 @@ export { validateCliCallback, formatCliCallbackHost, redirectToCliCallback };
 const TERMS_URL = "https://multica.ai/terms";
 const PRIVACY_URL = "https://multica.ai/privacy";
 const OTP_ERROR_CLEAR_DELAY_MS = 260;
+import { KunPasswordForm, useKunPasswordConfig } from "./kun-password-form"; // kunpatch 01
 
 // Types
 
@@ -97,6 +98,7 @@ export function LoginPage({
   const { t } = useT("auth");
   const qc = useQueryClient();
   const reduceMotion = useReducedMotion();
+  const kunPasswordConfig = useKunPasswordConfig(); // kunpatch 01
   const [step, setStep] = useState<"email" | "code" | "cli_confirm">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -334,6 +336,10 @@ export function LoginPage({
       : step === "code"
         ? "code"
         : "email";
+  // kunpatch 01: password form replaces the email step; official CLI confirm and code steps stay.
+  if (activeStep === "email" && kunPasswordConfig?.password_auth) {
+    return <KunPasswordForm config={kunPasswordConfig} logo={logo} extra={extra} onSuccess={onSuccess} onTokenObtained={onTokenObtained} onGoogleLogin={google || onGoogleLogin ? handleGoogleLogin : undefined} onCliToken={cliCallback ? (token) => redirectToCliCallback(cliCallback.url, token, cliCallback.state) : undefined} />;
+  }
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6">

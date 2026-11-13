@@ -1,5 +1,6 @@
 import type { LocaleResources } from "@multica/core/i18n";
 import jaDocs from "./ja/docs.json";
+import kunPassword from "./ja/kun-password.json"; // kunpatch 01
 import jaCommon from "./ja/common.json";
 import jaAuth from "./ja/auth.json";
 import jaSettings from "./ja/settings.json";
@@ -28,6 +29,7 @@ import jaBilling from "./ja/billing.json";
 
 const resources: LocaleResources = {
   docs: jaDocs,
+  "kun-password": kunPassword, // kunpatch 01
   common: jaCommon,
   auth: jaAuth,
   settings: jaSettings,

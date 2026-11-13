@@ -82,3 +82,6 @@ require (
 )
 
 tool golang.org/x/vuln/cmd/govulncheck
+
+// kunpatch 01: bcrypt hashes for password sign-in (patches/01-password-login).
+require golang.org/x/crypto v0.58.0
