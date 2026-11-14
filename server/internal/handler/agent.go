@@ -3058,7 +3058,7 @@ func (h *Handler) ListAgentTasks(w http.ResponseWriter, r *http.Request) {
 			taskIDs[i] = t.ID
 		}
 	}
-	if err := h.redactForeignChatTaskContent(r.Context(), requestUserID(r), tasks, resp); err != nil {
+	if err := h.redactForeignChatTaskContent(r, requestUserID(r), tasks, resp); err != nil {
 		if writeQueryCancellation(w, r, err) {
 			return
 		}
@@ -3403,7 +3403,7 @@ func (h *Handler) ListWorkspaceAgentTaskSnapshot(w http.ResponseWriter, r *http.
 		resp = append(resp, taskToResponse(t, workspaceID))
 		kept = append(kept, t)
 	}
-	if err := h.redactForeignChatTaskContent(r.Context(), requestUserID(r), kept, resp); err != nil {
+	if err := h.redactForeignChatTaskContent(r, requestUserID(r), kept, resp); err != nil {
 		slog.Warn("agent task snapshot: resolve chat owners failed", append(logger.RequestAttrs(r), "error", err)...)
 		writeError(w, http.StatusInternalServerError, "failed to list agent task snapshot")
 		return

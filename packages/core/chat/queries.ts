@@ -77,6 +77,7 @@ export function chatSessionsOptions(wsId: string) {
     queryKey: chatKeys.sessions(wsId),
     queryFn: () => api.listChatSessions({ status: "all" }, { workspaceId: wsId }),
     staleTime: Infinity,
+    refetchInterval: (query) => query.state.data?.some((session) => session.read_only) ? 15000 : false,
   });
 }
 

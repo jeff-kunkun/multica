@@ -227,7 +227,7 @@ export function ChatThreadList({
   // The archived view is the only place hard-delete lives; the history view
   // offers the reversible archive instead.
   const rowActionsFor = (session: ChatSession): RowActionItem[] =>
-    view === "archived"
+    session.read_only ? [] : view === "archived"
       ? [
           {
             key: "unarchive",
@@ -277,7 +277,7 @@ export function ChatThreadList({
   // Menu-only entries: the touch and right-click menus have room for them,
   // the hover strip keeps its two quick actions.
   const menuActionsFor = (session: ChatSession): RowActionItem[] => {
-    if (view === "archived") return [];
+    if (session.read_only || view === "archived") return [];
     const href = sessionHref(session.id);
     return [
       {

@@ -4062,6 +4062,13 @@ export class ApiClient {
     });
   }
 
+  async listChatRuns(id: string): Promise<AgentTask[]> {
+    const raw: unknown = await this.fetch(`/api/chat/sessions/${id}/runs`);
+    return parseWithFallback<AgentTask[]>(raw, AgentTaskListSchema, [], {
+      endpoint: "GET /api/chat/sessions/:id/runs",
+    });
+  }
+
   async getChatSession(id: string): Promise<ChatSession> {
     const raw: unknown = await this.fetch(`/api/chat/sessions/${id}`);
     return parseWithFallback(raw, ChatSessionSchema, EMPTY_CHAT_SESSION, {

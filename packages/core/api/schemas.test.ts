@@ -152,6 +152,16 @@ describe("ChatSessionSchema", () => {
     updated_at: "2026-08-18T00:00:00Z",
   };
 
+  it("preserves workspace history fields and fails closed on malformed read-only flags", () => {
+    expect(ChatSessionSchema.parse(baseSession).read_only).toBeUndefined();
+    const parsed = ChatSessionSchema.parse({ ...baseSession, read_only: true, project_ids: ["p1", "p2"] });
+    expect(parsed.read_only).toBe(true);
+    expect(parsed.project_ids).toEqual(["p1", "p2"]);
+    const malformed = ChatSessionSchema.parse({ ...baseSession, read_only: "false", project_ids: 42 });
+    expect(malformed.read_only).toBe(true);
+    expect(malformed.project_ids).toEqual([]);
+  });
+
   it("accepts channel route metadata and leaves it absent for first-party Chats", () => {
     expect(ChatSessionSchema.parse(baseSession).channel_source).toBeUndefined();
 

@@ -42,6 +42,9 @@ const (
 )
 
 func TestMain(m *testing.M) {
+	if os.Getenv("MULTICA_KUN_CHAT_REHEARSAL") == "1" {
+		os.Exit(kunRunChatRehearsal(m))
+	}
 	ctx := context.Background()
 	dbURL := os.Getenv("DATABASE_URL")
 	dbConfigured := dbURL != ""

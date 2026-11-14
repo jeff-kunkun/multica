@@ -116,6 +116,18 @@ function renderList(
 
 const ARCHIVE_LABEL = enChat.list.archive;
 
+describe("ChatThreadList workspace readers", () => {
+  it("opens another member's chat without offering write actions", () => {
+    const session = makeSession({ id: "shared", read_only: true });
+    const { onSelectSession, onArchive } = renderList(null, { renderedSessions: [session] });
+    fireEvent.click(screen.getByText("Chat shared"));
+    expect(onSelectSession).toHaveBeenCalledWith(session);
+    expect(screen.queryByRole("button", { name: ARCHIVE_LABEL })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: enChat.list.pin })).not.toBeInTheDocument();
+    expect(onArchive).not.toHaveBeenCalled();
+  });
+});
+
 describe("ChatThreadList windowing", () => {
   it("mounts only a window of a long history without an archive footer", () => {
     renderList(null, {

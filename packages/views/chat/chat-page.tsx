@@ -1,5 +1,7 @@
 "use client";
 
+import { KunChatHistoryContext } from "./components/kun-chat-history-context";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bot, MessageSquare, Plus } from "@multica/ui/icons";
 import { toast } from "sonner";
@@ -85,7 +87,7 @@ export function ChatPage() {
   const annotations = useChatAnnotations({
     sessionId: c.activeSessionId,
     agentName: c.activeAgent?.name,
-    enabled: !c.isSessionArchived && !c.isAgentArchived && !c.isAgentAccessRevoked && c.isAgentRuntimeBound && !c.noAgent,
+    enabled: !c.isReadOnly && !c.isSessionArchived && !c.isAgentArchived && !c.isAgentAccessRevoked && c.isAgentRuntimeBound && !c.noAgent,
   });
   const urlSession = searchParams.get("session") || null;
   const urlAgent = searchParams.get("agent") || null;
@@ -202,7 +204,7 @@ export function ChatPage() {
   useRegisterCommandBarContext(
     useMemo(
       () =>
-        commandBarSession
+        commandBarSession && !commandBarSession.read_only
           ? {
               kind: "chat",
               session: commandBarSession,
@@ -340,7 +342,7 @@ export function ChatPage() {
           onLoadOlderMessages={() => void c.fetchOlderMessages()}
           onQuickAction={(action) => c.handleSend(action.prompt)}
           quickActionsDisabled={
-            !!c.pendingTaskId ||
+            c.isReadOnly || !!c.pendingTaskId ||
             c.isSessionArchived ||
             c.isAgentArchived ||
             c.isAgentAccessRevoked ||
@@ -366,6 +368,8 @@ export function ChatPage() {
         />
       )}
 
+      <KunChatHistoryContext session={c.currentSession} projects={c.projects} />
+      {!c.isReadOnly && <>
       {c.isAgentAccessRevoked ? (
         <AgentAccessRevokedBanner agentName={c.activeAgent?.name} />
       ) : c.noAgent ? (
@@ -424,6 +428,7 @@ export function ChatPage() {
         focusRequest={c.focusInputRequest}
         annotations={annotations}
       />
+      </>}
     </div>
   );
 

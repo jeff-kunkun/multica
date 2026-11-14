@@ -196,6 +196,7 @@ export function ChatSessionHeader({
       <button
         type="button"
         onClick={startRename}
+        disabled={session.read_only}
         className="min-w-0 truncate text-left text-body font-medium text-foreground outline-none hover:text-foreground/80 focus-visible:text-foreground/80"
       >
         {title}
@@ -230,7 +231,7 @@ export function ChatSessionHeader({
             : []
         }
         leaf={leaf}
-        actions={
+        actions={session.read_only ? null :
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -280,7 +281,7 @@ export function ChatSessionHeader({
         }
       />
 
-      <KunProgressTitle kind="chat" id={session.id} /> {/* kunpatch 07 */}
+      <KunProgressTitle kind="chat" id={session.id} compact={session.read_only} /> {/* kunpatch 07 */}
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>

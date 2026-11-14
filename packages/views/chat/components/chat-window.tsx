@@ -1,5 +1,7 @@
 "use client";
 
+import { KunChatHistoryContext } from "./kun-chat-history-context";
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
@@ -104,7 +106,7 @@ export function ChatWindow() {
   const annotations = useChatAnnotations({
     sessionId: activeSessionId,
     agentName: activeAgent?.name,
-    enabled: !c.isSessionArchived && !c.isAgentArchived && !c.isAgentAccessRevoked && c.isAgentRuntimeBound && !c.noAgent,
+    enabled: !c.isReadOnly && !c.isSessionArchived && !c.isAgentArchived && !c.isAgentAccessRevoked && c.isAgentRuntimeBound && !c.noAgent,
   });
 
   // Mount / unmount logging. ChatWindow lives in DashboardLayout, so this
@@ -351,7 +353,7 @@ export function ChatWindow() {
             availability={c.availability}
             onQuickAction={(action) => c.handleSend(action.prompt)}
             quickActionsDisabled={
-              !!pendingTaskId ||
+              c.isReadOnly || !!pendingTaskId ||
               c.isSessionArchived ||
               c.isAgentArchived ||
               c.isAgentAccessRevoked ||
@@ -380,6 +382,8 @@ export function ChatWindow() {
        *  We key off `noAgent` (the resolved-empty state) rather than
        *  `!activeAgent`, so the loading window between mount and the
        *  first agent-list response stays banner-free. */}
+      <KunChatHistoryContext session={c.currentSession} projects={c.projects} />
+      {!c.isReadOnly && <>
       {c.noAgent ? (
         <NoAgentBanner />
       ) : c.isAgentAccessRevoked ? (
@@ -451,6 +455,7 @@ export function ChatWindow() {
         focusRequest={focusRequest}
         annotations={annotations}
       />
+      </>}
     </motion.div>
   );
 }
@@ -806,7 +811,7 @@ function SessionDropdown({
 
     // One list drives both action surfaces — the compact menu without hover
     // and the hover strip with it — so they cannot drift.
-    const rowActions: SessionRowAction[] = isRunning
+    const rowActions: SessionRowAction[] = session.read_only ? [] : isRunning
       ? [
           {
             key: "stop",

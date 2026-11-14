@@ -2499,6 +2499,8 @@ const ChatChannelSourceSchema = z.object({
 }).loose();
 
 export const ChatSessionSchema: z.ZodType<ChatSession> = z.object({
+  read_only: z.boolean().optional().catch(true),
+  project_ids: z.array(z.string()).optional().catch([]),
   id: z.string(),
   workspace_id: z.string().default(""),
   agent_id: z.string().default(""),
