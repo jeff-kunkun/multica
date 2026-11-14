@@ -39,6 +39,8 @@ vi.mock("../../navigation", () => ({
   useNavigation: () => ({ push: pushMock }),
 }));
 
+vi.mock("../../issues/components/kun-progress-title", () => ({ KunProgressTitle: () => null }));
+
 import { ChatSessionHeader } from "./chat-session-header";
 
 const TEST_RESOURCES = { en: { chat: enChat, common: enCommon } };
@@ -61,6 +63,19 @@ const session: ChatSession = {
 };
 
 describe("ChatSessionHeader breadcrumb", () => {
+  it("disables renaming and management actions for a workspace reader", () => {
+    render(
+      <I18nProvider locale="en" resources={TEST_RESOURCES}>
+        <ChatSessionHeader session={{ ...session, read_only: true }} agent={null} />
+      </I18nProvider>,
+    );
+    const title = screen.getByRole("button", { name: "Original title" });
+    expect(title).toBeDisabled();
+    fireEvent.click(title);
+    expect(screen.queryByRole("textbox", { name: RENAME_LABEL })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+  });
+
   it("leads with the agent as a link to its page, then the chat title", () => {
     const agent = { id: "agent-1", name: "Lambda" } as Agent;
     render(

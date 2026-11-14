@@ -114,7 +114,11 @@ func (h *Handler) KunProgressTitle(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		session, ok := h.gateChatSessionForUser(w, r, userID, h.resolveWorkspaceID(r), chi.URLParam(r, "sessionId"))
+		gate := h.gateChatSessionForUser
+		if r.Method == http.MethodGet && kunWorkspaceChatReadEnabled() {
+			gate = h.kunGateChatRead
+		}
+		session, ok := gate(w, r, userID, h.resolveWorkspaceID(r), chi.URLParam(r, "sessionId"))
 		if !ok {
 			return
 		}

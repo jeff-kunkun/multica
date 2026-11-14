@@ -89,6 +89,8 @@ export interface ChatChannelSource {
 }
 
 export interface ChatSession {
+  read_only?: boolean;
+  project_ids?: string[];
   id: string;
   workspace_id: string;
   agent_id: string;

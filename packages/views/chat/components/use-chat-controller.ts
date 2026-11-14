@@ -209,6 +209,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
   const { data: sessions = [], isSuccess: sessionsLoaded } = useQuery(
     chatSessionsOptions(wsId),
   );
+  const isReadOnly = sessions.find((s) => s.id === activeSessionId)?.read_only === true;
   const { data: projects = [], isSuccess: projectsLoaded } = useQuery(
     projectListOptions(wsId),
   );
@@ -223,14 +224,16 @@ export function useChatController(opts?: { isActive?: boolean }) {
     // The floating window stays mounted while closed; it must not load a
     // persisted session's transcript nobody is looking at.
     enabled: !!activeSessionId && isActive,
+    refetchInterval: isReadOnly && isActive ? 5000 : false,
   });
 
   const messagePages = activeSessionId ? rawMessagePages?.pages ?? [] : [];
   const allMessages = [...messagePages].reverse().flatMap((page) => page.messages);
 
-  const { data: pendingTask, isLoading: pendingTaskLoading } = useQuery(
-    pendingChatTaskOptions(activeSessionId ?? ""),
-  );
+  const { data: pendingTask, isLoading: pendingTaskLoading } = useQuery({
+    ...pendingChatTaskOptions(activeSessionId ?? ""),
+    refetchInterval: isReadOnly && isActive ? 5000 : false,
+  });
   const showSkeleton =
     !!activeSessionId && (messagesLoading || pendingTaskLoading);
   const messages = hideQueuedChatMessages(allMessages, pendingTask);
@@ -258,7 +261,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
   // mark-read below.)
   const appForeground = useAppForeground();
   const { restoreDraftRequest, enqueueLocalRestore, handleRestoreDraftApplied } =
-    useChatDraftRestore(activeSessionId, isActive && appForeground);
+    useChatDraftRestore(activeSessionId, isActive && appForeground && !isReadOnly);
   const {
     cancelChatTask,
     handleEditQueuedTask,
@@ -364,10 +367,10 @@ export function useChatController(opts?: { isActive?: boolean }) {
   // Resolve selected agent: open session's agent → stored preference → first
   // available. New chats have no session, so they fall through to the picker.
   const activeAgent =
-    sessionAgent ??
-    availableAgents.find((a) => a.id === selectedAgentId) ??
-    availableAgents[0] ??
-    null;
+    currentSession ? sessionAgent : (
+      availableAgents.find((a) => a.id === selectedAgentId) ??
+      availableAgents[0] ?? null
+    );
   const isAgentRuntimeBound = !!activeAgent && hasAgentRuntime(activeAgent);
 
   // A session outlives the permission that created it. The agent can be flipped
@@ -426,7 +429,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
     sessions.find((s) => s.id === activeSessionId)?.has_unread ?? false;
   useEffect(() => {
     if (!isActive || !appForeground || !activeSessionId) return;
-    if (!currentHasUnread) return;
+    if (!currentHasUnread || isReadOnly) return;
     const sessionId = activeSessionId;
     const timer = setTimeout(() => {
       if (useChatStore.getState().activeSessionId !== sessionId) return;
@@ -435,7 +438,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
     }, 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- markRead ref stable
-  }, [isActive, appForeground, activeSessionId, currentHasUnread]);
+  }, [isActive, appForeground, activeSessionId, currentHasUnread, isReadOnly]);
 
   const sessionPromiseRef = useRef<{ wsId: string; promise: Promise<string> } | null>(null);
   const ensureSession = useCallback(
@@ -519,6 +522,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
       // Read-only conversation: the agent is retired and can no longer pick up
       // work, so refuse to enqueue a task that would sit orphaned forever. The
       // input is disabled in this state; this is the belt-and-braces guard.
+      if (isReadOnly) return false;
       if (isAgentArchived) {
         apiLogger.warn("sendChatMessage skipped: agent is archived", {
           sessionId: activeSessionId,
@@ -705,6 +709,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
       activeSessionId,
       activeAgent,
       isAgentArchived,
+      isReadOnly,
       isAgentAccessRevoked,
       pendingTask,
       pendingTaskId,
@@ -926,6 +931,7 @@ export function useChatController(opts?: { isActive?: boolean }) {
       setSessionProject.isPending || (!!activeSessionId && !currentSession),
     currentSession,
     isSessionArchived,
+    isReadOnly,
     isAgentArchived,
     isAgentAccessRevoked,
     isAgentRuntimeBound,

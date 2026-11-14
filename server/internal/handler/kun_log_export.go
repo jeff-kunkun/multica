@@ -45,10 +45,11 @@ func (h *Handler) KunExportTaskLogs(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, "task not found")
 		return
 	}
-	if !h.requireTaskVisible(w, r, workspaceID, task, 404, "task not found") {
+	workspaceChatRead := h.kunCanReadChatTask(r, workspaceID, task.ChatSessionID)
+	if !workspaceChatRead && !h.requireTaskVisible(w, r, workspaceID, task, 404, "task not found") {
 		return
 	}
-	if task.ChatSessionID.Valid {
+	if task.ChatSessionID.Valid && !workspaceChatRead {
 		chat, err := h.Queries.GetChatSession(r.Context(), task.ChatSessionID)
 		if err != nil || uuidToString(chat.CreatorID) != requestUserID(r) {
 			writeError(w, 404, "task not found")
@@ -91,7 +92,7 @@ func (h *Handler) KunExportTaskLogs(w http.ResponseWriter, r *http.Request) {
 	seenAgents := map[string]bool{}
 	truncated := false
 	for _, run := range runs {
-		if !h.requireTaskVisible(w, r, workspaceID, run, 404, "task not found") {
+		if !workspaceChatRead && !h.requireTaskVisible(w, r, workspaceID, run, 404, "task not found") {
 			return
 		}
 		agentID := uuidToString(run.AgentID)

@@ -184,6 +184,11 @@ func (h *Handler) ListChatSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.kunWorkspaceChatReader(r, workspaceID) {
+		h.kunListWorkspaceChats(w, r, workspaceID)
+		return
+	}
+
 	// Compute the accessible-agents set once and use it to drop sessions
 	// whose target agent the caller no longer has access to — without this,
 	// a member whose role was downgraded would still see the session list
@@ -384,8 +389,7 @@ func (h *Handler) GetChatSession(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceID := ctxWorkspaceID(r.Context())
 	sessionID := chi.URLParam(r, "sessionId")
-
-	session, ok := h.gatePublicChatSessionForUser(w, r, userID, workspaceID, sessionID)
+	session, ok := h.kunGateChatRead(w, r, userID, workspaceID, sessionID)
 	if !ok {
 		return
 	}
@@ -394,6 +398,13 @@ func (h *Handler) GetChatSession(w http.ResponseWriter, r *http.Request) {
 	// hydrateChatSessionChannelMetadata mutates the slice element, so retain a
 	// concrete slice here rather than passing a temporary value to writeJSON.
 	responses := []ChatSessionResponse{resp}
+	if h.kunWorkspaceChatReader(r, workspaceID) {
+		responses[0].ReadOnly = uuidToString(session.CreatorID) != userID
+		if err := h.kunHydrateChatProjects(r, workspaceID, responses); err != nil {
+			writeError(w, 500, "failed to load chat projects")
+			return
+		}
+	}
 	if err := h.hydrateChatSessionChannelMetadata(r.Context(), responses); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load chat channel metadata")
 		return
@@ -1366,8 +1377,7 @@ func (h *Handler) ListChatMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceID := ctxWorkspaceID(r.Context())
 	sessionID := chi.URLParam(r, "sessionId")
-
-	session, ok := h.gatePublicChatSessionForUser(w, r, userID, workspaceID, sessionID)
+	session, ok := h.kunGateChatRead(w, r, userID, workspaceID, sessionID)
 	if !ok {
 		return
 	}
@@ -1399,8 +1409,7 @@ func (h *Handler) ListChatMessagesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceID := ctxWorkspaceID(r.Context())
 	sessionID := chi.URLParam(r, "sessionId")
-
-	session, ok := h.gatePublicChatSessionForUser(w, r, userID, workspaceID, sessionID)
+	session, ok := h.kunGateChatRead(w, r, userID, workspaceID, sessionID)
 	if !ok {
 		return
 	}
@@ -1810,8 +1819,7 @@ func (h *Handler) GetPendingChatTask(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceID := ctxWorkspaceID(r.Context())
 	sessionID := chi.URLParam(r, "sessionId")
-
-	session, ok := h.gatePublicChatSessionForUser(w, r, userID, workspaceID, sessionID)
+	session, ok := h.kunGateChatRead(w, r, userID, workspaceID, sessionID)
 	if !ok {
 		return
 	}
@@ -2158,13 +2166,15 @@ func (h *Handler) CancelTaskByUser(w http.ResponseWriter, r *http.Request) {
 // Response types & helpers
 
 type ChatSessionResponse struct {
-	ID          string  `json:"id"`
-	WorkspaceID string  `json:"workspace_id"`
-	AgentID     string  `json:"agent_id"`
-	CreatorID   string  `json:"creator_id"`
-	ProjectID   *string `json:"project_id"`
-	Title       string  `json:"title"`
-	Status      string  `json:"status"`
+	ReadOnly    bool     `json:"read_only,omitempty"`
+	ProjectIDs  []string `json:"project_ids,omitempty"`
+	ID          string   `json:"id"`
+	WorkspaceID string   `json:"workspace_id"`
+	AgentID     string   `json:"agent_id"`
+	CreatorID   string   `json:"creator_id"`
+	ProjectID   *string  `json:"project_id"`
+	Title       string   `json:"title"`
+	Status      string   `json:"status"`
 	// Only populated by list endpoints — single-session fetches return 0/false/nil.
 	// HasUnread is kept as a convenience (== UnreadCount > 0) for existing consumers.
 	HasUnread   bool             `json:"has_unread"`

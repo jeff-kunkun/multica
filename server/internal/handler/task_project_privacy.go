@@ -28,6 +28,9 @@ func (h *Handler) redactHiddenProjectTasks(r *http.Request, workspaceID string, 
 		return err
 	}
 	for i := range tasks {
+		if h.kunCanReadChatTask(r, workspaceID, tasks[i].ChatSessionID) {
+			continue
+		}
 		if !hidden.CanSeeProjects(projects[i]) {
 			resp[i] = restrictedTaskResponse(resp[i])
 		}

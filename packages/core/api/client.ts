@@ -4062,6 +4062,13 @@ export class ApiClient {
    * changed".
    */
   async markIssueInboxRead(issueId: string): Promise<{ count: number | null }> {
+  async listChatRuns(id: string): Promise<AgentTask[]> {
+    const raw: unknown = await this.fetch(`/api/chat/sessions/${id}/runs`);
+    return parseWithFallback<AgentTask[]>(raw, AgentTaskListSchema, [], {
+      endpoint: "GET /api/chat/sessions/:id/runs",
+    });
+  }
+
     const raw = await this.fetch<unknown>(`/api/inbox/issues/${issueId}/read`, { method: "POST" });
     return parseWithFallback<{ count: number | null }>(raw, IssueInboxReadSchema, { count: null }, {
       endpoint: "POST /api/inbox/issues/{id}/read",
