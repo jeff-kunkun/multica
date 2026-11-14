@@ -169,6 +169,7 @@ func (h *Handler) ListSubscribedIssueIDs(w http.ResponseWriter, r *http.Request)
 // SubscribeToIssue subscribes a user to an issue with reason "manual".
 // If request body contains user_id, subscribes that user; otherwise subscribes the caller.
 func (h *Handler) SubscribeToIssue(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	issueID := chi.URLParam(r, "id")
 	issue, ok := h.loadIssueForUser(w, r, issueID)
 	if !ok {
@@ -246,6 +247,7 @@ func (h *Handler) refuseGuestForOthers(w http.ResponseWriter, r *http.Request, w
 // UnsubscribeFromIssue removes a user's subscription from an issue.
 // If request body contains user_id, unsubscribes that user; otherwise unsubscribes the caller.
 func (h *Handler) UnsubscribeFromIssue(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	h.unsubscribeFromIssue(w, r, false)
 }
 
@@ -262,6 +264,7 @@ func (h *Handler) UnsubscribeFromIssue(w http.ResponseWriter, r *http.Request) {
 // An unknown ROUTE 404s instead, so the client fails loudly and the user can
 // retry rather than trusting a silent no-op.
 func (h *Handler) UnsubscribeFromIssueSubtree(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	h.unsubscribeFromIssue(w, r, true)
 }
 

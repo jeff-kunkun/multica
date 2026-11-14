@@ -297,6 +297,16 @@ func (h *Handler) pluginIssueForUser(w http.ResponseWriter, r *http.Request, cal
 			return db.Issue{}, false
 		}
 	}
+	if kunMutation(r) {
+		actorRequest := r.Clone(r.Context())
+		actorRequest.Header.Set("X-User-ID", uuidToString(caller.UserID))
+		actorRequest.Header.Del("X-Agent-ID")
+		actorRequest.Header.Del("X-Task-ID")
+		actorRequest.Header.Del("X-Actor-Source")
+		if !h.kunHistoricalWrite(w, actorRequest, uuidToString(caller.WorkspaceID), "issue", issue.ID, false) {
+			return db.Issue{}, false
+		}
+	}
 	return issue, true
 }
 

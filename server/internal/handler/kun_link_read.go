@@ -99,7 +99,7 @@ func (h *Handler) KunLinkRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Header.Get("X-Actor-Source") != "task_token" {
-		hidden, err = projectaccess.ForMember(ctx, h.Queries, ws.ID, readAs, member.Role)
+		hidden, err = projectaccess.ForMember(ctx, h.Queries, member)
 		if err != nil {
 			writeError(w, 500, "failed to resolve project access")
 			return

@@ -108,7 +108,7 @@ func (h *Handler) projectAccessManager(ctx context.Context, project db.Project) 
 // requireProjectAccessManager answers 403 with denied unless the caller may
 // manage the project's access.
 func (h *Handler) requireProjectAccessManager(w http.ResponseWriter, r *http.Request, member db.Member, project db.Project, denied string) bool {
-	ok, err := h.canManageProjectAccess(r.Context(), member, project)
+	ok, err := h.kunCanManageProjectAccessE(r, member, project) // kunpatch D21
 	if err != nil {
 		if writeQueryCancellation(w, r, err) {
 			return false
@@ -160,6 +160,17 @@ func parseProjectMemberIDs(w http.ResponseWriter, raw []string, field string) ([
 func (h *Handler) prepareProjectAccessUpdate(w http.ResponseWriter, r *http.Request, project db.Project, requested *string, rawMemberIDs []string, newLeadType pgtype.Text, newLeadID pgtype.UUID, leadChanged bool) (projectAccessUpdate, bool) {
 	workspaceID := uuidToString(project.WorkspaceID)
 	current := projectVisibilityOrDefault(project.Visibility)
+	if requested != nil && *requested != projectaccess.VisibilityWorkspace {
+		historical, err := h.kunProjectKeepsHistoricalReads(r, project)
+		if err != nil {
+			writeError(w, 500, "write authorization unavailable")
+			return projectAccessUpdate{}, false
+		}
+		if historical {
+			writeError(w, 403, "historical projects remain workspace-visible")
+			return projectAccessUpdate{}, false
+		}
+	}
 	memberLead := newLeadType.Valid && newLeadType.String == "member" && newLeadID.Valid
 
 	// A person who leads a private project manages its access, so changing
@@ -458,7 +469,7 @@ func (h *Handler) loadVisibleProject(w http.ResponseWriter, r *http.Request) (db
 		writeError(w, http.StatusNotFound, "project not found")
 		return db.Project{}, false
 	}
-	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") || !h.kunHistoricalProjectRequest(w, r, workspaceID, project.ID) {
 		return db.Project{}, false
 	}
 	return project, true

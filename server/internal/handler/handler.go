@@ -1222,7 +1222,7 @@ func (h *Handler) loadIssueForUserWithDescription(w http.ResponseWriter, r *http
 		return db.Issue{}, false
 	}
 	if found {
-		if !h.requireProjectVisible(w, r, workspaceID, issue.ProjectID, http.StatusNotFound, "issue not found") {
+		if !h.requireProjectVisible(w, r, workspaceID, issue.ProjectID, http.StatusNotFound, "issue not found") || !h.kunHistoricalIssueRequest(w, r, workspaceID, issue.ID) {
 			return db.Issue{}, false
 		}
 		return issue, true
@@ -1264,7 +1264,7 @@ func (h *Handler) loadIssueForUserWithDescription(w http.ResponseWriter, r *http
 	}
 	// MUL-8472: an issue in a private project the caller cannot see does not
 	// exist for them, on every route that loads it through here.
-	if !h.requireProjectVisible(w, r, workspaceID, issue.ProjectID, http.StatusNotFound, "issue not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, issue.ProjectID, http.StatusNotFound, "issue not found") || !h.kunHistoricalIssueRequest(w, r, workspaceID, issue.ID) {
 		return db.Issue{}, false
 	}
 	return issue, true

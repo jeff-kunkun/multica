@@ -84,7 +84,7 @@ func (h *Handler) MoveIssue(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "project not found in this workspace")
 			return
 		}
-		if !h.requireProjectVisible(w, r, uuidToString(current.WorkspaceID), *projectID, http.StatusBadRequest, "project not found in this workspace") {
+		if !h.requireProjectVisible(w, r, uuidToString(current.WorkspaceID), *projectID, http.StatusBadRequest, "project not found in this workspace") || !h.kunHistoricalProjectRequest(w, r, uuidToString(current.WorkspaceID), *projectID) {
 			return
 		}
 		// Reordering inside an archived project is fine; moving into one is not.

@@ -126,6 +126,9 @@ func (h *Handler) requireProjectVisible(w http.ResponseWriter, r *http.Request, 
 // requireIssueIDVisible is requireProjectVisible for objects that carry only
 // an issue id (comments, attachments, reactions).
 func (h *Handler) requireIssueIDVisible(w http.ResponseWriter, r *http.Request, workspaceID string, issueID pgtype.UUID, status int, notFoundMsg string) bool {
+	if !h.kunHistoricalIssueRequest(w, r, workspaceID, issueID) {
+		return false
+	}
 	if !issueID.Valid {
 		return true
 	}
@@ -155,6 +158,9 @@ func (h *Handler) requireIssueIDVisible(w http.ResponseWriter, r *http.Request, 
 // issue (a run-only autopilot, a quick-create) still reads a project, so its
 // visibility comes from projectaccess.TaskProjects rather than its issue id.
 func (h *Handler) requireTaskVisible(w http.ResponseWriter, r *http.Request, workspaceID string, task db.AgentTaskQueue, status int, notFoundMsg string) bool {
+	if !h.kunHistoricalIssueRequest(w, r, workspaceID, task.IssueID) {
+		return false
+	}
 	hidden, ok := h.requestHiddenProjects(w, r, workspaceID)
 	if !ok {
 		return false
@@ -313,6 +319,22 @@ func (h *Handler) attachmentInHiddenProject(ctx context.Context, hidden projecta
 // requireAttachmentVisible 404s an attachment on an issue (or a comment on an
 // issue) in a project the caller cannot see.
 func (h *Handler) requireAttachmentVisible(w http.ResponseWriter, r *http.Request, workspaceID string, att db.Attachment) bool {
+	if kunMutation(r) {
+		issueID := att.IssueID
+		if att.CommentID.Valid {
+			comment, err := h.Queries.GetComment(r.Context(), att.CommentID)
+			if err != nil {
+				writeError(w, http.StatusNotFound, "attachment not found")
+				return false
+			}
+			if !h.kunHistoricalIssueRequest(w, r, workspaceID, comment.IssueID) {
+				return false
+			}
+		}
+		if !h.kunHistoricalIssueRequest(w, r, workspaceID, issueID) {
+			return false
+		}
+	}
 	if !att.IssueID.Valid && !att.CommentID.Valid {
 		// Outside any issue (docs, chat): a guest (MUL-9420) sees nothing
 		// outside its projects, except what it uploaded itself, such as an

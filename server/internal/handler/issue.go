@@ -3281,7 +3281,7 @@ func (h *Handler) QuickCreateIssue(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "project not found")
 			return
 		}
-		if !h.requireProjectVisible(w, r, uuidToString(wsUUID), pid, http.StatusBadRequest, "project not found") {
+		if !h.requireProjectVisible(w, r, uuidToString(wsUUID), pid, http.StatusBadRequest, "project not found") || !h.kunHistoricalProjectRequest(w, r, uuidToString(wsUUID), pid) {
 			return
 		}
 		if project.ArchivedAt.Valid {
@@ -3309,7 +3309,7 @@ func (h *Handler) QuickCreateIssue(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "parent issue not found in this workspace")
 			return
 		}
-		if !h.requireProjectVisible(w, r, uuidToString(wsUUID), parent.ProjectID, http.StatusBadRequest, "parent issue not found in this workspace") {
+		if !h.requireProjectVisible(w, r, uuidToString(wsUUID), parent.ProjectID, http.StatusBadRequest, "parent issue not found in this workspace") || !h.kunHistoricalIssueRequest(w, r, uuidToString(wsUUID), parent.ID) {
 			return
 		}
 		parentIssueUUID = pid
@@ -3683,7 +3683,7 @@ func (h *Handler) CreateIssue(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadRequest, "parent issue not found in this workspace")
 				return
 			}
-			if !h.requireProjectVisible(w, r, workspaceID, parent.ProjectID, http.StatusBadRequest, "parent issue not found in this workspace") {
+			if !h.requireProjectVisible(w, r, workspaceID, parent.ProjectID, http.StatusBadRequest, "parent issue not found in this workspace") || !h.kunHistoricalIssueRequest(w, r, workspaceID, parent.ID) {
 				return
 			}
 		}
@@ -3703,7 +3703,7 @@ func (h *Handler) CreateIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	// MUL-8472: an issue can only be filed into, or under a parent in, a
 	// project the caller can see.
-	if !h.requireProjectVisible(w, r, workspaceID, projectID, http.StatusBadRequest, "project not found in this workspace") {
+	if !h.requireProjectVisible(w, r, workspaceID, projectID, http.StatusBadRequest, "project not found in this workspace") || !h.kunHistoricalProjectRequest(w, r, workspaceID, projectID) {
 		return
 	}
 	if !h.requireIssueIDVisible(w, r, workspaceID, parentIssueID, http.StatusBadRequest, "parent issue not found in this workspace") {
@@ -4559,7 +4559,7 @@ func (h *Handler) UpdateIssue(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadRequest, "parent issue not found in this workspace")
 				return
 			}
-			if !h.requireProjectVisible(w, r, uuidToString(prevIssue.WorkspaceID), newParent.ProjectID, http.StatusBadRequest, "parent issue not found in this workspace") {
+			if !h.requireProjectVisible(w, r, uuidToString(prevIssue.WorkspaceID), newParent.ProjectID, http.StatusBadRequest, "parent issue not found in this workspace") || !h.kunHistoricalIssueRequest(w, r, uuidToString(prevIssue.WorkspaceID), newParent.ID) {
 				return
 			}
 			// Cycle detection: walk up from the new parent to ensure we don't reach this issue.
@@ -4600,7 +4600,10 @@ func (h *Handler) UpdateIssue(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadRequest, "project not found in this workspace")
 				return
 			}
-			if !h.requireProjectVisible(w, r, uuidToString(prevIssue.WorkspaceID), projectUUID, http.StatusBadRequest, "project not found in this workspace") {
+			if !h.requireProjectVisible(w, r, uuidToString(prevIssue.WorkspaceID), projectUUID, http.StatusBadRequest, "project not found in this workspace") || !h.kunHistoricalProjectRequest(w, r, uuidToString(prevIssue.WorkspaceID), projectUUID) {
+				return
+			}
+			if !h.kunHistoricalDestination(w, r, prevIssue.WorkspaceID, prevIssue.ID, projectUUID) {
 				return
 			}
 			// Re-sending the issue's current project is a no-op, not a move.
@@ -5102,6 +5105,9 @@ func (h *Handler) DeleteIssue(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !h.kunHistoricalDeleteEffects(w, r, issue) {
+		return
+	}
 	if !h.requireIssueDeletion(w, r, issue.WorkspaceID, []db.Issue{issue}) {
 		return
 	}
@@ -5446,7 +5452,7 @@ func (h *Handler) BatchUpdateIssues(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "project not found in this workspace")
 			return
 		}
-		if !h.requireProjectVisible(w, r, uuidToString(wsUUID), projectUUID, http.StatusBadRequest, "project not found in this workspace") {
+		if !h.requireProjectVisible(w, r, uuidToString(wsUUID), projectUUID, http.StatusBadRequest, "project not found in this workspace") || !h.kunHistoricalProjectRequest(w, r, uuidToString(wsUUID), projectUUID) {
 			return
 		}
 		if project.ArchivedAt.Valid {
@@ -5454,6 +5460,23 @@ func (h *Handler) BatchUpdateIssues(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		batchProjectID = projectUUID
+	}
+
+	// Authorize every target before the first mutation (no partial legacy writes). kunpatch D21
+	for _, rawID := range req.IssueIDs {
+		id, err := util.ParseUUID(rawID)
+		if err != nil {
+			continue
+		}
+		if !h.kunHistoricalWrite(w, r, uuidToString(wsUUID), "issue", id, false) || !h.kunHistoricalDestination(w, r, wsUUID, id, batchProjectID) {
+			return
+		}
+	}
+	if req.Updates.ParentIssueID != nil {
+		id, err := util.ParseUUID(*req.Updates.ParentIssueID)
+		if err == nil && !h.kunHistoricalWrite(w, r, uuidToString(wsUUID), "issue", id, false) {
+			return
+		}
 	}
 	labelPlan, ok := h.resolveBatchLabelPlan(w, r, wsUUID, req.Labels)
 	if !ok {
@@ -5959,6 +5982,9 @@ func (h *Handler) BatchDeleteIssues(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
+		if !h.kunHistoricalWrite(w, r, uuidToString(wsUUID), "issue", issue.ID, false) { // kunpatch D21
+			return
+		}
 		issues = append(issues, issue)
 		excludedIDs = append(excludedIDs, issue.ID)
 		outcome := batchOutcomeDeleted
@@ -5970,6 +5996,11 @@ func (h *Handler) BatchDeleteIssues(w http.ResponseWriter, r *http.Request) {
 			Identifier: prefix + "-" + strconv.Itoa(int(issue.Number)),
 			Outcome:    outcome,
 		})
+	}
+	for _, issue := range issues { // kunpatch D21
+		if !h.kunHistoricalDeleteEffects(w, r, issue) {
+			return
+		}
 	}
 	if !h.requireIssueDeletion(w, r, wsUUID, issues) {
 		return
