@@ -1577,9 +1577,19 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	timings, err := h.deleteWorkspaceDataTimed(r.Context(), requester.WorkspaceID, requestUserID(r))
+	if !h.kunHistoricalWorkspaceDelete(w, r, workspaceID, requester.WorkspaceID) { // kunpatch D21
+		return
+	}
+	deleteCtx := context.WithValue(r.Context(), kunWorkspaceDeleteGuardKey{}, func(tx pgx.Tx, qtx *db.Queries) bool {
+		deleteAuth := *h
+		deleteAuth.DB, deleteAuth.Queries = tx, qtx
+		return deleteAuth.kunHistoricalWorkspaceDelete(w, r, workspaceID, requester.WorkspaceID)
+	})
+	timings, err := h.deleteWorkspaceDataTimed(deleteCtx, requester.WorkspaceID, requestUserID(r))
 	var stepErr workspaceDeleteStepError
 	switch {
+	case errors.Is(err, errKunWorkspaceDeleteDenied):
+		return // the kunpatch guard already answered
 	case errors.Is(err, errWorkspaceDeleteQoderPending):
 		writeError(w, http.StatusConflict, "Qoder cleanup is pending; retry workspace deletion shortly")
 		return
@@ -1697,6 +1707,11 @@ func (h *Handler) deleteWorkspaceDataTimed(ctx context.Context, wsID pgtype.UUID
 	if _, err := qtx.LockWorkspaceForDelete(ctx, wsID); err != nil {
 		return timings, workspaceDeleteStepError{step: "lock workspace", err: err}
 	}
+	// Recheck historical grants on the transaction holding the workspace lock,
+	// before any business rows change. The earlier check protects Qoder stop.
+	if guard, ok := ctx.Value(kunWorkspaceDeleteGuardKey{}).(func(pgx.Tx, *db.Queries) bool); ok && !guard(tx, qtx) {
+		return timings, errKunWorkspaceDeleteDenied
+	}
 	// Take a best-effort snapshot for post-commit daemon invalidation. Runtime
 	// registration does not participate in the workspace delete lock protocol,
 	// so PR1 retains the heartbeat lookup as the correctness fallback for a
@@ -1773,6 +1788,11 @@ func (h *Handler) deleteWorkspaceDataTimed(ctx context.Context, wsID pgtype.UUID
 			// leaf data statement and the separate whole-workspace task delete.
 			name: "delete tasks",
 			run:  func() error { return deleteWorkspaceTasks(ctx, qtx, wsID) },
+		},
+		{
+			// Task ownership must still be available to scope patch inputs.
+			name: "delete kunpatch rows",
+			run:  func() error { return deleteKunPatchWorkspaceRows(ctx, tx, wsID) },
 		},
 		{
 			name: "delete Qoder Cloud Agents connection",

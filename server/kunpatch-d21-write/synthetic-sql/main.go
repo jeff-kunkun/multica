@@ -1,17 +1,26 @@
-// Local synthetic test utility; deliberately cannot connect to production.
+// Local synthetic test utility; accepts only a local Unix-socket URL so it
+// cannot be pointed at a networked (production) database.
 package main
 
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
 
 func main() {
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, "postgres://openbot@/postgres?host=/srv/ai/projects/pg-game/work/multica-d21-write-gate/.cache/pg-socket&port=56328&sslmode=disable")
+	dsn := os.Getenv("MULTICA_SYNTHETIC_DATABASE_URL")
+	u, err := url.Parse(dsn)
+	if err != nil || u.Scheme != "postgres" || u.Host != "" || !strings.HasPrefix(u.Query().Get("host"), "/") {
+		fmt.Fprintln(os.Stderr, "MULTICA_SYNTHETIC_DATABASE_URL must be postgres://user@/db?host=/unix/socket/dir")
+		os.Exit(2)
+	}
+	conn, err := pgx.Connect(ctx, dsn)
 	if err != nil {
 		panic(err)
 	}
