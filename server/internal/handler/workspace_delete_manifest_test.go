@@ -2,6 +2,9 @@ package handler
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"testing"
 )
@@ -168,6 +171,51 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"workspace_share_link":               workspaceDelete,
 }
 
+// kunWorkspaceDeletionManifest classifies kunpatch-schema tables. They exist
+// only when the patch schema is installed, so absence is not drift; presence
+// requires the same explicit decision as an official table. Teardown is in
+// kun_workspace_delete.go.
+var kunWorkspaceDeletionManifest = map[string]workspaceDeleteAction{
+	"issue_progress":           workspaceDelete,
+	"chat_session_progress":    workspaceDelete,
+	"kun_repo_connection":      workspaceDelete,
+	"kun_run_input":            workspaceDelete, // task ownership through agent, issue or runtime; before task deletion
+	"kun_run_input_capability": workspaceDelete, // same task ownership selector
+	"password_reset_audit":     workspaceDeleteDetach,
+	"github_app_credential":    workspaceDeleteDetach, // instance-wide singleton
+	"user_password_credential": workspaceDeleteKeep,
+	"signup_totp_used_step":    workspaceDeleteKeep,
+}
+
+// Check the checked-in patch schema even on official-only test databases, where
+// accepting absent optional tables must not hide a newly unclassified table.
+func TestKunWorkspaceDeletionManifestCoversPatchSchema(t *testing.T) {
+	files, err := filepath.Glob("../../kunpatch-schema/*.sql")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("find patch schema: files=%d error=%v", len(files), err)
+	}
+	createTable := regexp.MustCompile(`(?im)^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z_0-9]*)\s*\(`)
+	actual := make(map[string]bool)
+	for _, file := range files {
+		contents, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, match := range createTable.FindAllSubmatch(contents, -1) {
+			table := string(match[1])
+			actual[table] = true
+			if _, ok := kunWorkspaceDeletionManifest[table]; !ok {
+				t.Errorf("patch table %s has no workspace deletion classification", table)
+			}
+		}
+	}
+	for table := range kunWorkspaceDeletionManifest {
+		if !actual[table] {
+			t.Errorf("classified patch table %s has no schema declaration", table)
+		}
+	}
+}
+
 func TestWorkspaceDeletionManifestCoversPublicSchema(t *testing.T) {
 	if testPool == nil {
 		t.Skip("database not available")
@@ -198,6 +246,9 @@ ORDER BY tablename
 
 	var unclassified, missing []string
 	for table := range actual {
+		if _, ok := kunWorkspaceDeletionManifest[table]; ok {
+			continue
+		}
 		if _, ok := workspaceDeletionManifest[table]; !ok {
 			unclassified = append(unclassified, table)
 		}
@@ -236,7 +287,16 @@ WHERE table_schema = 'public'
 		t.Fatalf("iterate workspace_id tables: %v", err)
 	}
 
+	classified := make(map[string]workspaceDeleteAction, len(workspaceDeletionManifest)+len(kunWorkspaceDeletionManifest))
 	for table, action := range workspaceDeletionManifest {
+		classified[table] = action
+	}
+	for table, action := range kunWorkspaceDeletionManifest {
+		if _, ok := actual[table]; ok {
+			classified[table] = action
+		}
+	}
+	for table, action := range classified {
 		_, hasWorkspaceID := withWorkspaceID[table]
 		switch action {
 		case workspaceDeleteKeep:

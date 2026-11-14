@@ -28,7 +28,8 @@ func (kunNoNetwork) RoundTrip(*http.Request) (*http.Response, error) {
 // fixtures, run migrations, or call the ordinary test suite's cleanup.
 func kunRunChatRehearsal(m *testing.M) int {
 	flag.Parse()
-	if flag.Lookup("test.run").Value.String() != "^TestKunWorkspaceChatReadRehearsal$" || flag.Lookup("test.bench").Value.String() != "" || os.Getenv("DATABASE_URL") == "" {
+	selector := flag.Lookup("test.run").Value.String()
+	if (selector != "^TestKunWorkspaceChatReadRehearsal$" && selector != "^TestKunD21RealPermissions$") || flag.Lookup("test.bench").Value.String() != "" || os.Getenv("DATABASE_URL") == "" {
 		fmt.Println("FAIL: explicit DATABASE_URL and exact D21 test selector required")
 		return 1
 	}

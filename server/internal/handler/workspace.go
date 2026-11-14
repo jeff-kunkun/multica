@@ -1153,6 +1153,9 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "insufficient permissions")
 		return
 	}
+	if !h.kunHistoricalWorkspaceDelete(w, r, workspaceID, requester.WorkspaceID) {
+		return
+	}
 
 	// Stop remote work before deleting the only durable session journal.
 	// A pending step/cancellation leaves the workspace intact for a safe retry.
@@ -1212,6 +1215,13 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 
 	if _, err := qtx.LockWorkspaceForDelete(r.Context(), requester.WorkspaceID); err != nil {
 		failWorkspaceDelete(w, r, workspaceID, "lock workspace", err)
+		return
+	}
+	// Recheck historical grants on the transaction holding the workspace lock,
+	// before any business rows change. The earlier check protects Qoder stop.
+	deleteAuth := *h
+	deleteAuth.DB, deleteAuth.Queries = tx, qtx
+	if !deleteAuth.kunHistoricalWorkspaceDelete(w, r, workspaceID, requester.WorkspaceID) {
 		return
 	}
 	// Take a best-effort snapshot for post-commit daemon invalidation. Runtime
@@ -1293,6 +1303,11 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 			// batch jobs, so an unbounded wait here is what hangs the delete.
 			name: "lock task usage rollup",
 			run:  func() error { return qtx.LockTaskUsageRollupForWorkspaceDelete(ctx) },
+		},
+		{
+			// Task ownership must still be available to scope patch inputs.
+			name: "delete kunpatch rows",
+			run:  func() error { return deleteKunPatchWorkspaceRows(ctx, tx, requester.WorkspaceID) },
 		},
 		{
 			// Bounded batches, after the rollup lock because it deletes
