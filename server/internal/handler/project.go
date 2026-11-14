@@ -261,7 +261,7 @@ func (h *Handler) GetProject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "project not found")
 		return
 	}
-	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") || !h.kunHistoricalProjectRequest(w, r, workspaceID, project.ID) {
 		return
 	}
 	resp := projectToResponse(project)
@@ -611,7 +611,7 @@ func (h *Handler) UpdateProject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "project not found")
 		return
 	}
-	if !h.requireProjectVisible(w, r, workspaceID, prevProject.ID, http.StatusNotFound, "project not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, prevProject.ID, http.StatusNotFound, "project not found") || !h.kunHistoricalProjectRequest(w, r, workspaceID, prevProject.ID) {
 		return
 	}
 	userID, ok := requireUserID(w, r)
@@ -752,7 +752,7 @@ func (h *Handler) DeleteProject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "project not found")
 		return
 	}
-	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") || !h.kunHistoricalProjectRequest(w, r, workspaceID, project.ID) {
 		return
 	}
 	if !h.requireProjectDeletion(w, r, project) {
@@ -776,6 +776,11 @@ func (h *Handler) DeleteProject(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "failed to lock project")
+		return
+	}
+	// The project FOR UPDATE lock also blocks new FK references until commit.
+	// Check the affected historical issues after taking that lock.
+	if !h.kunHistoricalProjectContents(w, r, project) {
 		return
 	}
 	if err := qtx.ClearChatSessionProjectByProject(r.Context(), db.ClearChatSessionProjectByProjectParams{

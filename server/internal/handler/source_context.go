@@ -527,6 +527,9 @@ func (h *Handler) CreateCommentSubIssue(w http.ResponseWriter, r *http.Request) 
 		h.writeSourceContextError(w, err, build.Limits)
 		return
 	}
+	if !h.kunHistoricalIssueRequest(w, r, workspaceID, tokenIssueID) {
+		return
+	}
 	if build.Snapshot.SourceIssue.ID != util.UUIDToString(tokenIssueID) || build.Digest != wantDigest {
 		h.writeSourceContextError(w, service.ErrSourceContextChanged, build.Limits)
 		return
@@ -735,6 +738,9 @@ func (h *Handler) createManualCommentSubIssue(w http.ResponseWriter, r *http.Req
 		if err := h.sourceContextProjectVisible(r, workspaceID, parsed); err != nil {
 			return err
 		}
+		if !h.kunHistoricalProjectRequest(w, r, uuidToString(workspaceID), parsed) {
+			return errSourceContextResponseWritten
+		}
 		projectID = parsed
 	}
 	attachmentIDs, ok := parseUUIDSliceOrBadRequest(w, input.AttachmentIDs, "attachment_ids")
@@ -908,6 +914,9 @@ func (h *Handler) prepareAgentCommentSubIssue(w http.ResponseWriter, r *http.Req
 		}
 		if err := h.sourceContextProjectVisible(r, workspaceID, parsed); err != nil {
 			return nil, err
+		}
+		if !h.kunHistoricalProjectRequest(w, r, uuidToString(workspaceID), parsed) {
+			return nil, errSourceContextResponseWritten
 		}
 		projectID = parsed
 	}

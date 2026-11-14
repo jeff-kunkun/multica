@@ -1540,6 +1540,7 @@ func (h *Handler) commentAgentTriggerToResponse(trigger commentAgentTrigger) Com
 }
 
 func (h *Handler) PreviewCommentTriggers(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	issueID := chi.URLParam(r, "id")
 	issue, ok := h.loadIssueForUser(w, r, issueID)
 	if !ok {

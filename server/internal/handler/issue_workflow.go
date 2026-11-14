@@ -932,6 +932,9 @@ func (h *Handler) loadProjectForWorkflowWrite(w http.ResponseWriter, r *http.Req
 	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") {
 		return db.Project{}, db.Member{}, "", false
 	}
+	if !h.kunHistoricalWrite(w, r, workspaceID, "project", project.ID, true) || !h.kunHistoricalProjectContents(w, r, project) {
+		return db.Project{}, db.Member{}, "", false
+	}
 	if !canManageProjectWorkflow(member, project) {
 		writeError(w, http.StatusForbidden, "only workspace admins and the project lead can change this project's workflow")
 		return db.Project{}, db.Member{}, "", false
@@ -1207,6 +1210,9 @@ func (h *Handler) saveHandoffOnProjectCopy(w http.ResponseWriter, r *http.Reques
 	}
 	// The copy switches the project's workflow, which only admins and the
 	// project's lead may do.
+	if !h.kunHistoricalWrite(w, r, workspaceID, "project", project.ID, true) {
+		return
+	}
 	if !canManageProjectWorkflow(member, project) {
 		writeError(w, http.StatusForbidden, "only workspace admins and the project lead can change this project's workflow")
 		return

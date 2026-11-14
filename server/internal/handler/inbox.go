@@ -268,6 +268,7 @@ func (h *Handler) ListArchivedInbox(w http.ResponseWriter, r *http.Request) {
 // unread active item the caller has on that issue: selecting a row in the inbox
 // opens the whole issue (MUL-8618, see the query comment).
 func (h *Handler) MarkInboxRead(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	id := chi.URLParam(r, "id")
 	prev, ok := h.loadInboxItemForUser(w, r, id)
 	if !ok {
@@ -298,6 +299,7 @@ func (h *Handler) MarkInboxRead(w http.ResponseWriter, r *http.Request) {
 // Scope is the single item, the newest one the row shows, unlike MarkInboxRead
 // — see the query comment.
 func (h *Handler) MarkInboxUnread(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	id := chi.URLParam(r, "id")
 	prev, ok := h.loadInboxItemForUser(w, r, id)
 	if !ok {
@@ -321,6 +323,7 @@ func (h *Handler) MarkInboxUnread(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) DeleteInboxItem(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	item, ok := h.loadInboxItemForUser(w, r, chi.URLParam(r, "id"))
 	if !ok {
 		return
@@ -346,6 +349,7 @@ func (h *Handler) DeleteInboxItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) ArchiveInboxItem(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	id := chi.URLParam(r, "id")
 	prev, ok := h.loadInboxItemForUser(w, r, id)
 	if !ok {
@@ -388,6 +392,7 @@ func (h *Handler) ArchiveInboxItem(w http.ResponseWriter, r *http.Request) {
 // unread, which raises the unread badge again — the badge only ever counted
 // non-archived items, so restoring one is a real addition, not a bug.
 func (h *Handler) UnarchiveInboxItem(w http.ResponseWriter, r *http.Request) {
+	r = kunReadIntent(r)
 	id := chi.URLParam(r, "id")
 	prev, ok := h.loadInboxItemForUser(w, r, id)
 	if !ok {

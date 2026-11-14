@@ -96,6 +96,17 @@ func parseProjectMemberIDs(w http.ResponseWriter, raw []string, field string) ([
 func (h *Handler) prepareProjectAccessUpdate(w http.ResponseWriter, r *http.Request, project db.Project, requested *string, rawMemberIDs []string, newLeadType pgtype.Text, newLeadID pgtype.UUID, leadChanged bool) (projectAccessUpdate, bool) {
 	workspaceID := uuidToString(project.WorkspaceID)
 	current := projectVisibilityOrDefault(project.Visibility)
+	if requested != nil && *requested != projectaccess.VisibilityWorkspace {
+		historical, err := h.kunProjectKeepsHistoricalReads(r, project)
+		if err != nil {
+			writeError(w, 500, "write authorization unavailable")
+			return projectAccessUpdate{}, false
+		}
+		if historical {
+			writeError(w, 403, "historical projects remain workspace-visible")
+			return projectAccessUpdate{}, false
+		}
+	}
 	memberLead := newLeadType.Valid && newLeadType.String == "member" && newLeadID.Valid
 
 	// The lead of a private project manages its access, so changing it is an
@@ -109,7 +120,7 @@ func (h *Handler) prepareProjectAccessUpdate(w http.ResponseWriter, r *http.Requ
 		if !ok {
 			return projectAccessUpdate{}, false
 		}
-		if !canManageProjectAccess(member, project) {
+		if !h.kunCanManageProjectAccess(r, member, project) {
 			writeError(w, http.StatusForbidden, "only workspace admins and the project lead can change the project lead")
 			return projectAccessUpdate{}, false
 		}
@@ -128,7 +139,7 @@ func (h *Handler) prepareProjectAccessUpdate(w http.ResponseWriter, r *http.Requ
 		if !ok {
 			return projectAccessUpdate{}, false
 		}
-		if !canManageProjectAccess(member, project) {
+		if !h.kunCanManageProjectAccess(r, member, project) {
 			writeError(w, http.StatusForbidden, "only workspace admins and the project lead can change project visibility")
 			return projectAccessUpdate{}, false
 		}
@@ -284,7 +295,7 @@ func (h *Handler) loadVisibleProject(w http.ResponseWriter, r *http.Request) (db
 		writeError(w, http.StatusNotFound, "project not found")
 		return db.Project{}, false
 	}
-	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, project.ID, http.StatusNotFound, "project not found") || !h.kunHistoricalProjectRequest(w, r, workspaceID, project.ID) {
 		return db.Project{}, false
 	}
 	return project, true
@@ -354,7 +365,7 @@ func (h *Handler) AddProjectMembers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !canManageProjectAccess(member, project) {
+	if !h.kunCanManageProjectAccess(r, member, project) {
 		writeError(w, http.StatusForbidden, "only workspace admins and the project lead can add members")
 		return
 	}
@@ -408,7 +419,7 @@ func (h *Handler) RemoveProjectMember(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !canManageProjectAccess(member, project) {
+	if !h.kunCanManageProjectAccess(r, member, project) {
 		writeError(w, http.StatusForbidden, "only workspace admins and the project lead can remove project members")
 		return
 	}

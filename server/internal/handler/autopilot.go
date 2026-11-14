@@ -637,7 +637,7 @@ func (h *Handler) loadAutopilotInWorkspace(w http.ResponseWriter, r *http.Reques
 	// An autopilot on a private project (MUL-8472) is part of that project:
 	// its prompt, runs and triggers answer like a missing autopilot to anyone
 	// who cannot see the project.
-	if !h.requireProjectVisible(w, r, workspaceID, autopilot.ProjectID, http.StatusNotFound, "autopilot not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, autopilot.ProjectID, http.StatusNotFound, "autopilot not found") || !h.kunHistoricalProjectRequest(w, r, workspaceID, autopilot.ProjectID) {
 		return db.Autopilot{}, false
 	}
 	return autopilot, true
@@ -1364,7 +1364,7 @@ func (h *Handler) parseAutopilotProjectID(
 	}
 	// MUL-8472: an autopilot can only file into a private project its author
 	// can see; its runs are then bounded by the rule owner's access.
-	if !h.requireProjectVisible(w, r, uuidToString(workspaceID), projectID, http.StatusBadRequest, "project_id must reference a project in this workspace") {
+	if !h.requireProjectVisible(w, r, uuidToString(workspaceID), projectID, http.StatusBadRequest, "project_id must reference a project in this workspace") || !h.kunHistoricalProjectRequest(w, r, uuidToString(workspaceID), projectID) {
 		return pgtype.UUID{}, false
 	}
 	return projectID, true
@@ -1391,7 +1391,7 @@ func (h *Handler) DeleteAutopilot(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "autopilot not found")
 		return
 	}
-	if !h.requireProjectVisible(w, r, workspaceID, ap.ProjectID, http.StatusNotFound, "autopilot not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, ap.ProjectID, http.StatusNotFound, "autopilot not found") || !h.kunHistoricalProjectRequest(w, r, workspaceID, ap.ProjectID) {
 		return
 	}
 	actor, ok := h.requireAutopilotWrite(w, r, ap, workspaceID)
@@ -2108,7 +2108,7 @@ func (h *Handler) DeleteAutopilotTrigger(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusNotFound, "autopilot not found")
 		return
 	}
-	if !h.requireProjectVisible(w, r, workspaceID, ap.ProjectID, http.StatusNotFound, "autopilot not found") {
+	if !h.requireProjectVisible(w, r, workspaceID, ap.ProjectID, http.StatusNotFound, "autopilot not found") || !h.kunHistoricalProjectRequest(w, r, workspaceID, ap.ProjectID) {
 		return
 	}
 	actor, ok := h.requireAutopilotWrite(w, r, ap, workspaceID)
