@@ -2,10 +2,13 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Explicit restored-copy mode only: no fixtures, application workers, HTTP
@@ -91,13 +94,32 @@ func TestKunD21RealPermissions(t *testing.T) {
 			}
 		}
 		kunChatStatus(t, kunChatCall(t, testHandler, gate, "", s.ws, "PATCH", "id", s.id, ""), 401)
-		var outsider string
-		if testPool.QueryRow(ctx, `SELECT user_id::text FROM member WHERE workspace_id<>$1 AND user_id NOT IN (SELECT user_id FROM member WHERE workspace_id=$1) LIMIT 1`, s.ws).Scan(&outsider) == nil {
-			kunChatStatus(t, kunChatCall(t, testHandler, gate, outsider, s.ws, "PATCH", "id", s.id, ""), 404)
-			counts["cross_denied"]++
+		var outsider, otherWS string
+		err := testPool.QueryRow(ctx, `SELECT user_id::text,workspace_id::text FROM member WHERE workspace_id<>$1 AND role IN ('member','admin','owner') AND user_id NOT IN (SELECT user_id FROM member WHERE workspace_id=$1) ORDER BY workspace_id,user_id LIMIT 1`, s.ws).Scan(&outsider, &otherWS)
+		if errors.Is(err, pgx.ErrNoRows) {
+			counts["missing_outsider"]++
+			continue
+		}
+		if err != nil {
+			t.Fatal("cross-workspace member inventory failed")
+		}
+		read := testHandler.GetProject
+		if s.kind == "issue" {
+			read = func(w http.ResponseWriter, r *http.Request) {
+				if _, ok := testHandler.loadIssueForUser(w, r, s.id); ok {
+					w.WriteHeader(204)
+				}
+			}
+		}
+		kunChatStatus(t, kunChatCall(t, testHandler, gate, outsider, s.ws, "PATCH", "id", s.id, ""), 404)
+		counts["cross_denied"]++
+		// Keep the same non-member identity for its real workspace and a forged target workspace.
+		for _, ws := range []string{otherWS, s.ws} {
+			kunChatStatus(t, kunChatCall(t, testHandler, read, outsider, ws, "GET", "id", s.id, ""), 404)
+			counts[s.kind+":cross_read_denied"]++
 		}
 	}
-	if counts["issue:member:write:false"] == 0 || counts["issue:member:write:true"] == 0 || counts["cross_denied"] == 0 {
+	if counts["issue:member:write:false"] == 0 || counts["issue:member:write:true"] == 0 || counts["issue:cross_read_denied"] == 0 || counts["project:cross_read_denied"] == 0 {
 		t.Fatal("real permission categories missing")
 	}
 	fmt.Printf("PASS real permission samples=%d categories=%v\n", len(samples), counts)
