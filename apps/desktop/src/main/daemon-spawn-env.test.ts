@@ -60,6 +60,7 @@ describe("daemonSpawnEnv", () => {
       ...USER_ENV,
       PATH: [...userPath, resolve("/usr/local/bin")].join(delimiter),
       MULTICA_LAUNCHED_BY: "desktop",
+      MULTICA_GC_COMPLETED_TASK_TTL: "0",
     });
   });
 
@@ -69,7 +70,16 @@ describe("daemonSpawnEnv", () => {
 
     const env = daemonSpawnEnv(source);
 
-    expect(env).toEqual({ ...source, MULTICA_LAUNCHED_BY: "desktop" });
+    expect(env).toEqual({ ...source, MULTICA_LAUNCHED_BY: "desktop", MULTICA_GC_COMPLETED_TASK_TTL: "0" });
+  });
+
+  it.each([undefined, "development"])("disables completed-task expiry in mode %s", (mode) => {
+    for (const ttl of [undefined, "", "  "]) {
+      expect(daemonSpawnEnv({ NODE_ENV_ELECTRON_VITE: mode, MULTICA_GC_COMPLETED_TASK_TTL: ttl })
+        .MULTICA_GC_COMPLETED_TASK_TTL).toBe("0");
+    }
+    expect(daemonSpawnEnv({ NODE_ENV_ELECTRON_VITE: mode, MULTICA_GC_COMPLETED_TASK_TTL: "36h" })
+      .MULTICA_GC_COMPLETED_TASK_TTL).toBe("36h");
   });
 
   it("does not mutate the source env", () => {
