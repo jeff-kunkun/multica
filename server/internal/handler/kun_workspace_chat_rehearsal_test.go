@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/multica-ai/multica/server/internal/service"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
@@ -71,6 +72,7 @@ func TestKunWorkspaceChatReadRehearsal(t *testing.T) {
 		t.Skip("explicit restored-copy mode required")
 	}
 	t.Setenv("MULTICA_KUN_WORKSPACE_CHAT_READ", "1")
+	t.Setenv("MULTICA_KUN_LOG_EXPORT", "1")
 	ctx := context.Background()
 	var readonly string
 	if testPool.QueryRow(ctx, `SHOW default_transaction_read_only`).Scan(&readonly) != nil || readonly != "on" {
@@ -117,6 +119,9 @@ func TestKunWorkspaceChatReadRehearsal(t *testing.T) {
 		t.Fatal("member inventory read failed")
 	}
 	counts := struct{ Sessions, Members, ListChecks, ReadChecks, ForeignChecks, WriteDenials, Messages, Runs, Attachments, CrossDenials int }{}
+	crossCounts := struct{ Workspaces, RunSamples, RunDenials, AttachmentSamples, AttachmentDenials, MissingOutsiders, MissingRuns, MissingAttachments int }{}
+	type crossSample struct{ session, run, attachment string }
+	crossSamples := map[string]crossSample{}
 	counts.Sessions = len(sessions)
 	for ws, users := range members {
 		want := map[string]bool{}
@@ -145,6 +150,10 @@ func TestKunWorkspaceChatReadRehearsal(t *testing.T) {
 		}
 	}
 	for _, s := range sessions {
+		sample := crossSamples[s.workspace]
+		if sample.session == "" {
+			sample.session = s.id
+		}
 		users := members[s.workspace]
 		if len(users) == 0 {
 			t.Fatal("chat workspace has no human member")
@@ -197,6 +206,9 @@ func TestKunWorkspaceChatReadRehearsal(t *testing.T) {
 		if testPool.QueryRow(ctx, `SELECT count(*) FROM agent_task_queue WHERE chat_session_id=$1`, s.id).Scan(&expectedRuns) != nil || len(runs) != expectedRuns {
 			t.Fatal("run count mismatch")
 		}
+		if sample.run == "" && len(runs) > 0 {
+			sample.run = runs[0].ID
+		}
 		for _, run := range runs {
 			original, err := testHandler.Queries.GetAgentTask(ctx, parseUUID(run.ID))
 			if err != nil {
@@ -228,6 +240,9 @@ func TestKunWorkspaceChatReadRehearsal(t *testing.T) {
 		if rowsErr != nil {
 			t.Fatal("attachment inventory read failed")
 		}
+		if sample.attachment == "" && len(attachmentIDs) > 0 {
+			sample.attachment = attachmentIDs[0]
+		}
 		for _, id := range attachmentIDs {
 			// Resolve metadata and the durable download gate, but never fetch object bytes.
 			for _, download := range []bool{false, true} {
@@ -247,14 +262,59 @@ func TestKunWorkspaceChatReadRehearsal(t *testing.T) {
 			counts.Attachments++
 		}
 		kunChatStatus(t, kunChatCall(t, testHandler, testHandler.GetChatSession, "", s.workspace, "GET", "sessionId", s.id, ""), 401)
-		for otherWS, otherUsers := range members {
-			if otherWS == s.workspace || len(otherUsers) == 0 {
-				continue
-			}
-			kunChatStatus(t, kunChatCall(t, testHandler, testHandler.GetChatSession, otherUsers[0], otherWS, "GET", "sessionId", s.id, ""), 404)
-			counts.CrossDenials++
-			break
+		crossSamples[s.workspace] = sample
+	}
+	for targetWS, sample := range crossSamples {
+		crossCounts.Workspaces++
+		if sample.run == "" {
+			crossCounts.MissingRuns++
 		}
+		if sample.attachment == "" {
+			crossCounts.MissingAttachments++
+		}
+		var outsider, otherWS string
+		err := testPool.QueryRow(ctx, `SELECT m.user_id::text,m.workspace_id::text FROM member m
+ WHERE m.workspace_id<>$1 AND m.role IN ('member','admin','owner')
+ AND NOT EXISTS (SELECT 1 FROM member target WHERE target.workspace_id=$1 AND target.user_id=m.user_id)
+ ORDER BY m.workspace_id,m.user_id LIMIT 1`, targetWS).Scan(&outsider, &otherWS)
+		if errors.Is(err, pgx.ErrNoRows) {
+			crossCounts.MissingOutsiders++
+			continue
+		}
+		if err != nil {
+			t.Fatal("cross-workspace member inventory failed")
+		}
+		if sample.run != "" {
+			crossCounts.RunSamples++
+		}
+		if sample.attachment != "" {
+			crossCounts.AttachmentSamples++
+		}
+		// One existing run and attachment per workspace, using the same genuine
+		// outsider with both its own workspace and a forged target workspace.
+		for _, ws := range []string{otherWS, targetWS} {
+			kunChatStatus(t, kunChatCall(t, testHandler, testHandler.GetChatSession, outsider, ws, "GET", "sessionId", sample.session, ""), 404)
+			counts.CrossDenials++
+			if sample.run != "" {
+				for _, fn := range []http.HandlerFunc{testHandler.ListTaskMessagesByUser, testHandler.GetTaskContextReceipt, testHandler.KunExportTaskLogs} {
+					kunChatStatus(t, kunChatCall(t, testHandler, fn, outsider, ws, "GET", "taskId", sample.run, ""), 404)
+					crossCounts.RunDenials++
+				}
+			}
+			if sample.attachment != "" {
+				download := func(w http.ResponseWriter, r *http.Request) {
+					if _, ok := testHandler.loadAttachmentForDownload(w, r); ok {
+						w.WriteHeader(200)
+					}
+				}
+				kunChatStatus(t, kunChatCall(t, testHandler, download, outsider, ws, "GET", "id", sample.attachment, ""), 404)
+				crossCounts.AttachmentDenials++
+			}
+		}
+	}
+	t.Logf("cross-workspace counts workspaces=%d run_samples=%d run_denials=%d attachment_samples=%d attachment_denials=%d missing_outsiders=%d missing_runs=%d missing_attachments=%d", crossCounts.Workspaces, crossCounts.RunSamples, crossCounts.RunDenials, crossCounts.AttachmentSamples, crossCounts.AttachmentDenials, crossCounts.MissingOutsiders, crossCounts.MissingRuns, crossCounts.MissingAttachments)
+	if crossCounts.MissingOutsiders+crossCounts.MissingRuns+crossCounts.MissingAttachments > 0 {
+		t.Log("cross-workspace coverage incomplete: missing counts identify workspaces without a non-member outsider, an existing chat run, or a chat attachment; no fixtures were substituted")
 	}
 	if counts.ForeignChecks == 0 || counts.CrossDenials == 0 {
 		t.Fatal("insufficient real members/workspaces for permission matrix")

@@ -87,6 +87,28 @@ func TestKunHistoricalWrite(t *testing.T) {
 		testPool.Exec(ctx, "ROLLBACK")
 		t.Fatalf("install: %v", err)
 	}
+	t.Run("D19 link read preserves D21 historical write boundary", func(t *testing.T) {
+		f := newKunLinkFixture(t)
+		// Model a retained private target after D21 widened live reads. The
+		// source run is new; only its linked target belongs to the old snapshot.
+		dbfx.Exec(t, `INSERT INTO kun_d21.visibility_before(tbl,id,visibility) VALUES('issue',$1,'private')`, f.issue)
+		dbfx.Exec(t, `INSERT INTO kun_d21_write.objects(kind,id,workspace_id) VALUES('issue',$1,$2)`, f.issue, f.ws)
+		t.Cleanup(func() {
+			dbfx.Exec(t, `DELETE FROM kun_d21_write.objects WHERE kind='issue' AND id=$1`, f.issue)
+			dbfx.Exec(t, `DELETE FROM kun_d21.visibility_before WHERE tbl='issue' AND id=$1`, f.issue)
+		})
+		// The originator was not a prior writer, so there is no historical grant.
+		kunChatStatus(t, kunChatCall(t, testHandler, testHandler.GetIssue, f.originator, f.ws, "GET", "id", f.issue, ""), 200)
+		kunChatStatus(t, kunChatCall(t, testHandler, testHandler.UpdateIssue, f.originator, f.ws, "PATCH", "id", f.issue, `{"title":"D19 must not grant writes"}`), 403)
+		linked := kunLinkCall(t, f.request("GET", ""), 200)
+		if strings.Contains(linked.Body.String(), f.token) {
+			t.Fatal("link response exposed a task credential")
+		}
+		kunChatStatus(t, kunChatCall(t, testHandler, testHandler.UpdateIssue, f.originator, f.ws, "PATCH", "id", f.issue, `{"title":"D19 must not grant writes"}`), 403)
+		kunLinkCall(t, f.request("PATCH", ""), 405)
+		dbfx.Exec(t, `DELETE FROM member WHERE workspace_id=$1 AND user_id=$2`, f.ws, f.originator)
+		kunLinkCall(t, f.request("GET", ""), 404)
+	})
 	call := func(fn http.HandlerFunc, user, method, id, body string) *httptest.ResponseRecorder {
 		return kunChatCall(t, testHandler, fn, user, testWorkspaceID, method, "id", id, body)
 	}
