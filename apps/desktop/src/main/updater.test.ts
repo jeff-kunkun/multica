@@ -22,6 +22,12 @@ const ctx = vi.hoisted(() => ({
   appHandlers: new Map<string, Handler[]>(),
   appQuit: vi.fn(),
   userDataPath: "",
+  releaseUpdatesEnabled: true,
+}));
+
+vi.mock("./distribution-policy", () => ({
+  get DESKTOP_RELEASE_UPDATES_ENABLED() { return ctx.releaseUpdatesEnabled; },
+  DESKTOP_RELEASE_UPDATE_MESSAGE: "Use the self-hosted download page",
   windowByWebContents: new Map<unknown, BrowserWindow>(),
 }));
 
@@ -178,6 +184,7 @@ function makeWindow(options?: { focused?: boolean; minimized?: boolean }) {
       for (const listener of closedListeners.splice(0)) listener();
     },
   };
+    ctx.releaseUpdatesEnabled = true;
 }
 
 function makeDestroyedWindow() {
@@ -242,6 +249,25 @@ describe("setupAutoUpdater", () => {
     vi.clearAllTimers();
     vi.useRealTimers();
     rmSync(ctx.userDataPath, { recursive: true, force: true });
+  });
+
+  it.each([true, false])("blocks all upstream update paths with saved preference %s", async (saved) => {
+    ctx.releaseUpdatesEnabled = false;
+    writeFileSync(updaterPreferencesPath(ctx.userDataPath), JSON.stringify({ automaticUpdates: saved }));
+    setupAutoUpdater(() => []);
+    await expect(invokeIpc("updater:get-preferences")).resolves.toEqual({ automaticUpdates: false });
+    await expect(invokeIpc("updater:set-automatic-updates", true)).resolves.toEqual({ automaticUpdates: false });
+    await expect(invokeIpc("updater:check")).resolves.toMatchObject({ ok: false });
+    await expect(invokeIpc("updater:download")).rejects.toThrow("download page");
+    await expect(invokeIpc("updater:install")).rejects.toThrow("download page");
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+    expect(ctx.checkForUpdates).not.toHaveBeenCalled();
+    expect(ctx.downloadUpdate).not.toHaveBeenCalled();
+    expect(ctx.quitAndInstall).not.toHaveBeenCalled();
+    expect(autoUpdater.autoDownload).toBe(false);
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(JSON.parse(readFileSync(updaterPreferencesPath(ctx.userDataPath), "utf8"))).toEqual({ automaticUpdates: saved });
   });
 
   it("enables automatic background updates by default", async () => {

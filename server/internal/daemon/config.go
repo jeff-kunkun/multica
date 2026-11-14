@@ -72,7 +72,7 @@ const (
 	DefaultMaxConcurrentTasks                   = 20
 	DefaultGCInterval                           = 2 * time.Hour
 	DefaultGCTTL                                = 24 * time.Hour          // 1 day — AI-coding issues rarely stay open long
-	DefaultGCCompletedTaskTTL                   = 14 * 24 * time.Hour     // 14 days — bound completed issue-task env retention on every server; see the MULTICA_GC_COMPLETED_TASK_TTL comment in LoadConfig
+	DefaultGCCompletedTaskTTL                   = time.Duration(0) // disabled for this distribution; explicit operator opt-in remains available (kunpatch release)
 	DefaultGCUnchangedCheckoutTTL               = 24 * time.Hour          // 1 day — reclaim clean read-only workdir/<repo> checkouts on open issues while keeping logs/output
 	DefaultGCIdleChatCheckoutTTL                = 7 * 24 * time.Hour      // 7 days — reclaim clean workdir/<repo> checkouts on idle active chats while keeping metadata and history
 	DefaultGCOrphanTTL                          = 72 * time.Hour          // 3 days — orphans with no meta (crashes, pre-GC leftovers)
@@ -154,7 +154,7 @@ type Config struct {
 	GCEnabled                      bool                  // enable periodic workspace garbage collection (default: true)
 	GCInterval                     time.Duration         // how often the GC loop runs (default: 2h)
 	GCTTL                          time.Duration         // clean dirs whose issue is done/cancelled and updated_at < now()-TTL (default: 24h)
-	GCCompletedTaskTTL             time.Duration         // fully clean inactive issue-task envs; local_directory envs expire only codex-home, preserving daemon logs/output and externally stored sessions (default: 14d; 0 disables)
+	GCCompletedTaskTTL             time.Duration         // fully clean inactive issue-task envs; local_directory envs expire only codex-home, preserving daemon logs/output and externally stored sessions (default: 0, disabled)
 	GCUnchangedCheckoutTTL         time.Duration         // reclaim clean read-only workdir/<repo> checkouts on open issues while keeping envRoot logs/output (default: 24h; 0 disables)
 	GCIdleChatCheckoutTTL          time.Duration         // reclaim clean workdir/<repo> checkouts on idle active chats while keeping chat metadata and history (default: 7d; 0 disables)
 	GCOrphanTTL                    time.Duration         // clean orphan dirs with no meta, or dirs whose issue gc-check returns 404, once they exceed this age (default: 72h). The 404 path uses the same TTL — a scoped-down token can't instantly wipe live workspaces.
@@ -614,13 +614,9 @@ func LoadConfig(overrides Overrides) (Config, error) {
 	}
 	// Full removal of a completed task environment is irreversible: it takes
 	// the checkout, .git (including work an agent left uncommitted), output/
-	// and logs/ with it. The default is bounded on every server, self-host
-	// included, because unbounded retention fills the disk of any long-lived
-	// daemon whose issues sit open (in review, awaiting response, backlog) and
-	// nobody is watching it. 14d is deliberately generous: past that much idle
-	// time main has usually moved far enough that a fresh checkout beats a
-	// stale worktree. Operators who want the old keep-until-terminal behavior
-	// set MULTICA_GC_COMPLETED_TASK_TTL=0.
+	// and logs/ with it. This distribution keeps completed task environments
+	// until terminal-issue cleanup by default. An operator can opt in to an
+	// age limit with MULTICA_GC_COMPLETED_TASK_TTL; 0 disables this policy.
 	// Local-directory tasks keep their daemon logs and output; this TTL removes
 	// only their Codex home, and only when session history is stored elsewhere.
 	gcCompletedTaskTTL, err := durationFromEnv("MULTICA_GC_COMPLETED_TASK_TTL", DefaultGCCompletedTaskTTL)

@@ -166,10 +166,8 @@ func TestLoadConfig_WSClaimPollIntervalPrecedence(t *testing.T) {
 	}
 }
 
-// The completed-task retention bound is on by default for every server, not
-// just Multica Cloud: a self-hosted or team-hosted daemon whose issues sit open
-// fills its disk just as fast. The env var still overrides in both directions.
-func TestLoadConfig_CompletedTaskTTLDefaultsBoundedOnEveryServer(t *testing.T) {
+// This distribution retains completed task environments unless explicitly configured.
+func TestLoadConfig_CompletedTaskTTLDefaultsDisabledOnEveryServer(t *testing.T) {
 	stageFakeAgent(t)
 	redirectTestHome(t, t.TempDir())
 	t.Setenv("SHELL", filepath.Join(t.TempDir(), "missing-shell"))
@@ -191,11 +189,11 @@ func TestLoadConfig_CompletedTaskTTLDefaultsBoundedOnEveryServer(t *testing.T) {
 			if err != nil {
 				t.Fatalf("LoadConfig with default completed-task TTL: %v", err)
 			}
-			if cfg.GCCompletedTaskTTL != 14*24*time.Hour {
-				t.Fatalf("GCCompletedTaskTTL = %s, want 14d", cfg.GCCompletedTaskTTL)
+			if cfg.GCCompletedTaskTTL != 0 {
+				t.Fatalf("GCCompletedTaskTTL = %s, want disabled", cfg.GCCompletedTaskTTL)
 			}
 
-			// An explicit 0 restores keep-until-terminal retention.
+			// An explicit 0 also keeps the policy disabled.
 			t.Setenv("MULTICA_GC_COMPLETED_TASK_TTL", "0")
 			cfg, err = LoadConfig(overrides)
 			if err != nil {

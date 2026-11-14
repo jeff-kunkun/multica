@@ -15,12 +15,15 @@ import {
 import type { DaemonInstallPrep } from "./update-install-gate";
 import { classifyUpdaterError } from "./updater-errors";
 import { type DialogLocale, resolveDialogLocale } from "./dialog-locale";
+import {
+  DESKTOP_RELEASE_UPDATES_ENABLED,
+  DESKTOP_RELEASE_UPDATE_MESSAGE,
+} from "./distribution-policy";
 
-// Silent background updates: electron-updater downloads on its own as soon
-// as `update-available` fires; we only surface UI when the package is fully
-// downloaded and ready to install on next quit.
-autoUpdater.autoDownload = true;
-autoUpdater.autoInstallOnAppQuit = true;
+// Only a distribution with a validated update feed may download or install.
+// When enabled, the upstream flow surfaces UI after the download is ready.
+autoUpdater.autoDownload = DESKTOP_RELEASE_UPDATES_ENABLED;
+autoUpdater.autoInstallOnAppQuit = DESKTOP_RELEASE_UPDATES_ENABLED;
 
 // Windows arm64 ships its own update metadata channel because
 // electron-builder's `latest.yml` is not arch-suffixed on Windows — both
@@ -156,6 +159,20 @@ const BUSY_INSTALL_COPY: Record<
     title: "Установить обновление",
     installNow: "Установить сейчас",
     cancel: "Отмена",
+  autoUpdater.autoDownload = DESKTOP_RELEASE_UPDATES_ENABLED;
+  autoUpdater.autoInstallOnAppQuit = DESKTOP_RELEASE_UPDATES_ENABLED;
+  if (!DESKTOP_RELEASE_UPDATES_ENABLED) {
+    ipcMain.handle("updater:get-preferences", () => ({ automaticUpdates: false }));
+    ipcMain.handle("updater:set-automatic-updates", () => ({ automaticUpdates: false }));
+    ipcMain.handle("updater:check", (): ManualUpdateCheckResult => ({
+      ok: false,
+      error: DESKTOP_RELEASE_UPDATE_MESSAGE,
+    }));
+    for (const channel of ["updater:download", "updater:install"]) {
+      ipcMain.handle(channel, () => { throw new Error(DESKTOP_RELEASE_UPDATE_MESSAGE); });
+    }
+    return;
+  }
     message: (count) => `На этом устройстве активно запусков: ${count}.`,
     detail: "Установка сейчас остановит демон и прервёт активные запуски.",
   },
