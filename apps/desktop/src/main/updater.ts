@@ -159,20 +159,6 @@ const BUSY_INSTALL_COPY: Record<
     title: "Установить обновление",
     installNow: "Установить сейчас",
     cancel: "Отмена",
-  autoUpdater.autoDownload = DESKTOP_RELEASE_UPDATES_ENABLED;
-  autoUpdater.autoInstallOnAppQuit = DESKTOP_RELEASE_UPDATES_ENABLED;
-  if (!DESKTOP_RELEASE_UPDATES_ENABLED) {
-    ipcMain.handle("updater:get-preferences", () => ({ automaticUpdates: false }));
-    ipcMain.handle("updater:set-automatic-updates", () => ({ automaticUpdates: false }));
-    ipcMain.handle("updater:check", (): ManualUpdateCheckResult => ({
-      ok: false,
-      error: DESKTOP_RELEASE_UPDATE_MESSAGE,
-    }));
-    for (const channel of ["updater:download", "updater:install"]) {
-      ipcMain.handle(channel, () => { throw new Error(DESKTOP_RELEASE_UPDATE_MESSAGE); });
-    }
-    return;
-  }
     message: (count) => `На этом устройстве активно запусков: ${count}.`,
     detail: "Установка сейчас остановит демон и прервёт активные запуски.",
   },
@@ -241,6 +227,29 @@ export function setupAutoUpdater(
   getMainWindows: () => readonly BrowserWindow[],
   options: SetupAutoUpdaterOptions = {},
 ): AutoUpdaterController {
+  autoUpdater.autoDownload = DESKTOP_RELEASE_UPDATES_ENABLED;
+  autoUpdater.autoInstallOnAppQuit = DESKTOP_RELEASE_UPDATES_ENABLED;
+  if (!DESKTOP_RELEASE_UPDATES_ENABLED) {
+    ipcMain.handle("updater:get-preferences", () => ({ automaticUpdates: false }));
+    ipcMain.handle("updater:set-automatic-updates", () => ({ automaticUpdates: false }));
+    ipcMain.handle("updater:check", (): ManualUpdateCheckResult => ({
+      ok: false,
+      error: DESKTOP_RELEASE_UPDATE_MESSAGE,
+      reason: "unavailable",
+    }));
+    for (const channel of ["updater:download", "updater:install"]) {
+      ipcMain.handle(channel, () => { throw new Error(DESKTOP_RELEASE_UPDATE_MESSAGE); });
+    }
+    return {
+      checkForUpdates: async (): Promise<ManualUpdateCheckResult> => ({
+        ok: false,
+        error: DESKTOP_RELEASE_UPDATE_MESSAGE,
+        reason: "unavailable",
+      }),
+      installUpdate: async () => {},
+      getDownloadState: () => ({ status: "idle" }),
+    };
+  }
   // Every main window mounts the update banner, so each one hears progress.
   const broadcast = (channel: RendererChannel, payload: unknown) => {
     for (const win of getMainWindows()) sendToLiveRenderer(win, channel, payload);

@@ -4,6 +4,7 @@ import { Download, HardDrive, Server } from "@multica/ui/icons";
 import { DaemonSettingsTab } from "../components/daemon-settings-tab";
 import { StorageSettingsTab } from "../components/storage-settings-tab";
 import { UpdatesSettingsTab } from "../components/updates-settings-tab";
+import { kunDesktopSettingsTabs } from "../components/kun-desktop-settings"; // kunpatch 27
 
 /**
  * Wraps `SettingsPage` so the desktop-only extra tabs can pull their labels
@@ -16,6 +17,7 @@ export function DesktopSettingsRoute() {
   return (
     <SettingsPage
       extraDeviceTabs={[
+        ...kunDesktopSettingsTabs(), // kunpatch 27
         {
           value: "daemon",
           label: t(($) => $.desktop.daemon.title),

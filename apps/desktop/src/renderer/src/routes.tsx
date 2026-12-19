@@ -33,7 +33,6 @@ const DashboardPage = lazy(() => import("@multica/views/dashboard").then((m) => 
 const AutopilotsPage = lazy(() => import("@multica/views/autopilots/components").then((m) => ({ default: m.AutopilotsPage })));
 const MyIssuesPage = lazy(() => import("@multica/views/my-issues").then((m) => ({ default: m.MyIssuesPage })));
 const SkillsPage = lazy(() => import("@multica/views/skills").then((m) => ({ default: m.SkillsPage })));
-import { kunDesktopSettingsTabs } from "./components/kun-desktop-settings"; // kunpatch 27
 const AppsPage = lazy(() => import("@multica/views/apps").then((m) => ({ default: m.AppsPage })));
 const DesktopRuntimesPage = lazy(() => import("./components/desktop-runtimes-page").then((m) => ({ default: m.DesktopRuntimesPage })));
 const DesktopAgentsPage = lazy(() => import("./components/desktop-agents-page").then((m) => ({ default: m.DesktopAgentsPage })));
@@ -52,7 +51,6 @@ const MY_VIEW_SCOPE = { scope_type: "my" } as const;
 
 /**
  * Publishes the committed pathname. A layout effect, so the shell's update
-        ...kunDesktopSettingsTabs(), // kunpatch 27
  * lands in the same frame as the page it describes.
  */
 function RenderedPathnameSync() {

@@ -23,12 +23,12 @@ const ctx = vi.hoisted(() => ({
   appQuit: vi.fn(),
   userDataPath: "",
   releaseUpdatesEnabled: true,
+  windowByWebContents: new Map<unknown, BrowserWindow>(),
 }));
 
 vi.mock("./distribution-policy", () => ({
   get DESKTOP_RELEASE_UPDATES_ENABLED() { return ctx.releaseUpdatesEnabled; },
   DESKTOP_RELEASE_UPDATE_MESSAGE: "Use the self-hosted download page",
-  windowByWebContents: new Map<unknown, BrowserWindow>(),
 }));
 
 vi.mock("electron-updater", () => {
@@ -184,7 +184,6 @@ function makeWindow(options?: { focused?: boolean; minimized?: boolean }) {
       for (const listener of closedListeners.splice(0)) listener();
     },
   };
-    ctx.releaseUpdatesEnabled = true;
 }
 
 function makeDestroyedWindow() {
@@ -242,6 +241,7 @@ describe("setupAutoUpdater", () => {
     ctx.downloadUpdate.mockClear();
     ctx.quitAndInstall.mockClear();
     ctx.getVersion.mockClear();
+    ctx.releaseUpdatesEnabled = true;
     ctx.windowByWebContents.clear();
   });
 

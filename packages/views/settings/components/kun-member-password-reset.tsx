@@ -56,7 +56,7 @@ export function KunMemberPasswordReset({ workspaceID, members, actor }: {
       </div> : <div className="space-y-2">
         <Label htmlFor="kun-reset-member">{t(($) => $.member)}</Label>
         <Select items={items} value={memberID} onValueChange={setMemberID} disabled={busy}>
-          <SelectTrigger id="kun-reset-member" className="w-full"><SelectValue placeholder={t(($) => $.select_member)} /></SelectTrigger>
+          <SelectTrigger id="kun-reset-member" aria-label={t(($) => $.member)} className="w-full"><SelectValue placeholder={t(($) => $.select_member)} /></SelectTrigger>
           <SelectContent>{items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
         </Select>
       </div>}

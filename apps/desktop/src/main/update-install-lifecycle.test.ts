@@ -26,6 +26,11 @@ const ctx = vi.hoisted(() => ({
   install: vi.fn(),
 }));
 
+vi.mock("./distribution-policy", () => ({
+  DESKTOP_RELEASE_UPDATES_ENABLED: true,
+  DESKTOP_RELEASE_UPDATE_MESSAGE: "Use the self-hosted download page",
+}));
+
 vi.mock("electron", () => ({
   app: {
     on: (name: string, listener: Handler) => {

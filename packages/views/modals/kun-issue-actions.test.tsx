@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@multica/core/api", () => ({ api: { kunIssueActions: { config: mocks.config, similar: mocks.similar } } }));
 vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "workspace-1" }));
-vi.mock("@multica/core/paths", () => ({ useWorkspacePaths: () => ({ issueDetail: (id: string) => `/issues/${id}` }) }));
+vi.mock("@multica/core/paths", () => ({ issueRouteRef: (issue: { id: string }) => issue.id, useWorkspacePaths: () => ({ issueDetail: (id: string) => `/issues/${id}` }) }));
 vi.mock("@multica/core/projects/mutations", () => ({ useCreateProject: () => ({ isPending: false, mutateAsync: mocks.create }) }));
 vi.mock("../navigation", () => ({ AppLink: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
 vi.mock("../i18n", () => ({ useLocale: () => "en" }));
