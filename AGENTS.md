@@ -2,6 +2,27 @@
 
 Multica is a task management platform where people and agents collaborate on issues. These instructions apply to all coding agents working in this repository.
 
+## 本仓库是什么（我们的 fork，先读这一节）
+
+- 这是官方 [multica-ai/multica](https://github.com/multica-ai/multica)（派工单给 AI 岗的平台）的公开 fork，默认分支 `kun`。属游戏线项目，owner（kkunkunya）维护。
+- 生产：服务器 `ai-multica`，地址 `ai.ferryway.cc`，对应 Multica 工作区「wd-game生产」。不要直接动生产；改动先在 dev 验证，上线要 owner 同意。
+- 生产跑的版本：`0.9.0-kun.20261114.1`，构建提交 `7ddb48cd`（官方 v0.9.0 + 一叠补丁）。源码在分支 `kun-v0.9-prod`（只读历史，不要往里提交）。`kun` 和 `kun-main` 是旧分叉线，与生产不是同一份源码。
+- 我们相对官方的补丁：见 [PATCHES.md](PATCHES.md)。原则：官方有的跟官方，只留影响同事的；补丁数保持在个位数。
+- 镜像构建：由 [kkunkunya/multica-image-builder](https://github.com/kkunkunya/multica-image-builder) 代为构建（本仓库 Actions 已停用）。
+- 凭据只写名字：生产 API 令牌在 Bitwarden 条目 `GAME_PROD_WD_PROD_MULTICA_KUN_TOKEN`。值不进仓库、聊天、日志。服务器登录凭据的条目名：待补。
+
+### 跟官方更新的步骤（目标：官方 v0.17.0；方案细节见 Orca 条目 322、308，以条目为准）
+
+1. 谁做：运维 Worker 做同步和演练；是否上线、是否新增保留补丁由 owner 定。
+2. 从官方 tag 起新分支 `kun-patches-<官方版本>`，补丁逐个 cherry-pick，提交说明写补丁编号、为什么、影响谁。官方已有的功能就删我们的补丁。不要整体 merge 官方进 `kun`（试过，303 个文件冲突、迁移全撞号）。
+3. 先 dev 后生产：先在临时实例演练，dev 验证通过再上生产，生产选在凌晨低峰（北京时间周日凌晨）。
+4. 备份和回退：升级前必须先备份生产库（库 7.6GB、附件卷 29GB，服务器根盘只剩约 7G，备份放哪待补，见 308 报告）；回退 = 切回现在的 `0.9.0-kun.20261114.1` 镜像（镜像 tar 在服务器 `/opt/d21-release`）加升级前的库备份。回退步骤待 308 报告定稿后补。
+5. 数据库注意：生产库有 262 条旧 kun 分叉迁移（编号 469–774，与官方 0.10–0.16 编号撞号但名字不同）。直升官方会出错，必须先在临时库演练。迁移方案：见 308 报告，待补。
+6. 补丁的表和列只放 `server/kunpatch-schema/`（幂等 SQL），不新增官方编号的迁移。每次同步后更新 PATCHES.md。
+7. 构建后把源码 bundle 推回仓库（这次生产的源码只在旧机器上，补推才有现在的分支）。
+
+> 旧的 `KUN-FORK.md` 描述的是旧同步流程（merge 官方进 `kun`），升级到 v0.17.0 前以本节为准；`KUN-FORK.md` 待 322/308 收口后更新。
+
 ## Scope and Reading Order
 
 - Before changing `apps/mobile/`, also read [apps/mobile/AGENTS.md](apps/mobile/AGENTS.md), even if your tool does not load nested instructions automatically. Platform-specific sections below apply only to the named platform.
