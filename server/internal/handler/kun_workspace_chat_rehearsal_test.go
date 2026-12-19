@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/multica-ai/multica/server/internal/dbreader"
 	"github.com/multica-ai/multica/server/internal/service"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
@@ -60,7 +61,7 @@ func kunRunChatRehearsal(m *testing.M) int {
 	}
 	q := db.New(pool)
 	testPool = pool
-	testHandler = &Handler{Queries: q, DB: pool, TxStarter: pool, TaskService: &service.TaskService{Queries: q, TxStarter: pool}}
+	testHandler = &Handler{Queries: q, ReadSelector: dbreader.NewPrimaryOnly(q), DB: pool, TxStarter: pool, TaskService: &service.TaskService{Queries: q, TxStarter: pool}}
 	return m.Run()
 }
 

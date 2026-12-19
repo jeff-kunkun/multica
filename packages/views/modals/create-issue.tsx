@@ -381,8 +381,10 @@ export function ManualCreatePanel({
 
   // Sync field changes to the draft store — manual-only fields to the manual
   // slot, project / priority / due date to the shared slot.
+  const [kunTitle, setKunTitle] = useState(draft.manual.title); // kunpatch 25
   const updateTitle = (v: string) => {
     titleRef.current = v;
+    setKunTitle(v);
     setHasTitle(v.trim() !== "");
     setManual({ title: v });
   };
@@ -1142,7 +1144,7 @@ export function ManualCreatePanel({
               />
             </div>
 
-            <KunSimilarIssues title={title} projectId={projectId} /> {/* kunpatch 25 */}
+            <KunSimilarIssues title={kunTitle} projectId={projectId} /> {/* kunpatch 25 */}
             {/* Description — takes remaining space */}
             <div
               {...descDropZoneProps}

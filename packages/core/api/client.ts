@@ -859,13 +859,10 @@ export function isAccessNotAllowedError(err: unknown): boolean {
 // (MUL-4525) from a blocked-trigger error's structured body, when present. UI
 // callers localize a blocked/partial trigger from this code instead of pattern
 // matching the human-readable message. Returns undefined for non-ApiErrors or
-  readonly kunIssueActions = makeKunIssueActions((path, init) => this.fetch(path, init)); // kunpatch 25
 // bodies without a reason_code (older servers), so callers fall back to their
 // generic failure toast.
-  kunAccountSwitchEnabled = () => kunAccountSwitchEnabled((path) => this.fetch<unknown>(path)); // kunpatch 09
 export function dispatchReasonCode(err: unknown): string | undefined {
   if (err instanceof ApiError && err.body && typeof err.body === "object") {
-  readonly kunProgressTitle = kunProgressTitleApi((path, init) => this.fetch<unknown>(path, init)); // kunpatch 07
     const code = (err.body as { reason_code?: unknown }).reason_code;
     if (typeof code === "string" && code.length > 0) return code;
   }
@@ -1039,6 +1036,10 @@ function isReplayableBody(body: BodyInit | null | undefined): boolean {
 }
 
 export class ApiClient {
+  readonly kunIssueActions = makeKunIssueActions((path, init) => this.fetch(path, init)); // kunpatch 25
+  readonly kunProgressTitle = kunProgressTitleApi((path, init) => this.fetch<unknown>(path, init)); // kunpatch 07
+  kunAccountSwitchEnabled = () => kunAccountSwitchEnabled((path) => this.fetch<unknown>(path)); // kunpatch 09
+  readonly kunLogExport = makeKunLogExport((path) => this.fetch(path)); // kunpatch 31
   private parseDoc(raw: unknown, endpoint: string): Doc {
     const doc = parseWithFallback<Doc | null>(raw, DocSchema, null, {
       endpoint,
@@ -1264,7 +1265,6 @@ export class ApiClient {
   private token: string | null = null;
   private logger: Logger;
   private options: ApiClientOptions;
-  readonly kunLogExport = makeKunLogExport((path) => this.fetch(path)); // kunpatch 31
 
   constructor(baseUrl: string, options?: ApiClientOptions) {
     this.baseUrl = baseUrl;
@@ -1535,6 +1535,14 @@ export class ApiClient {
   // kunpatch 01: keep authenticated reset on the official CSRF/session path.
   kunResetMemberPassword(workspaceID: string, memberID: string) {
     return kunResetMemberPassword(this.fetchRaw.bind(this), workspaceID, memberID);
+  }
+
+  // kunpatch 32: workspace chat history runs.
+  async listChatRuns(id: string): Promise<AgentTask[]> {
+    const raw: unknown = await this.fetch(`/api/chat/sessions/${id}/runs`);
+    return parseWithFallback<AgentTask[]>(raw, AgentTaskListSchema, [], {
+      endpoint: "GET /api/chat/sessions/:id/runs",
+    });
   }
 
   // Auth
@@ -4058,13 +4066,6 @@ export class ApiClient {
    * changed".
    */
   async markIssueInboxRead(issueId: string): Promise<{ count: number | null }> {
-  async listChatRuns(id: string): Promise<AgentTask[]> {
-    const raw: unknown = await this.fetch(`/api/chat/sessions/${id}/runs`);
-    return parseWithFallback<AgentTask[]>(raw, AgentTaskListSchema, [], {
-      endpoint: "GET /api/chat/sessions/:id/runs",
-    });
-  }
-
     const raw = await this.fetch<unknown>(`/api/inbox/issues/${issueId}/read`, { method: "POST" });
     return parseWithFallback<{ count: number | null }>(raw, IssueInboxReadSchema, { count: null }, {
       endpoint: "POST /api/inbox/issues/{id}/read",

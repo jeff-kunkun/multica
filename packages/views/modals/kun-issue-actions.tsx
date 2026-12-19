@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@multica/core/api";
 import { useWorkspaceId } from "@multica/core/hooks";
-import { useWorkspacePaths } from "@multica/core/paths";
+import { useWorkspacePaths, issueRouteRef } from "@multica/core/paths";
 import { useCreateProject } from "@multica/core/projects/mutations";
 import { Button } from "@multica/ui/components/ui/button";
 import type { Issue } from "@multica/core/types";
@@ -58,7 +58,7 @@ export function KunSimilarIssues({ title, projectId }: { title: string; projectI
   if (!enabled || query.title !== title || query.projectId !== projectId || !data?.candidates.length) return null;
   return <aside aria-label={text.similar} className="mx-5 mb-2 max-h-32 shrink-0 overflow-y-auto rounded-md border p-2 text-body">
     <p className="font-medium">{text.similar}</p>
-    {data.candidates.map((issue) => <AppLink key={issue.id} href={paths.issueDetail(issue.id)} className="block truncate rounded-md px-2 py-1 hover:bg-accent">
+    {data.candidates.map((issue) => <AppLink key={issue.id} href={paths.issueDetail(issueRouteRef({ id: issue.id, identifier: issue.identifier }))} className="block truncate rounded-md px-2 py-1 hover:bg-accent">
       {issue.identifier} · {issue.title}
     </AppLink>)}
   </aside>;

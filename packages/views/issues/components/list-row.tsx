@@ -157,7 +157,6 @@ function ListRowContent({
   const showPrioritySlot = !!storeProperties.priority;
   const showProjectSlot = !!storeProperties.project && !hideProjectSlot;
   const showChildProgress = !!storeProperties.childProgress && !!childProgress;
-            <KunProgressTitle kind="issue" id={issue.id} compact /> {/* kunpatch 07 */}
   const showAssigneeSlot = !!storeProperties.assignee;
   const showStartDateSlot = !!storeProperties.startDate;
   const showDueDateSlot = !!storeProperties.dueDate;
@@ -334,6 +333,7 @@ function ListRowContent({
           {...peekLinkProps}
         >
           <span className="truncate">{issue.title}</span>
+          <KunProgressTitle kind="issue" id={issue.id} compact /> {/* kunpatch 07 */}
           {/* Keep custom names visible when this row appears outside a status section. */}
           <CustomStatusChip status={issue.status} className="shrink-0" />
           <IssueBlockedMarker issue={issue} className="relative z-10" />

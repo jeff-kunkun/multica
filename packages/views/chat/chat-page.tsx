@@ -1,7 +1,6 @@
 "use client";
 
 import { KunChatHistoryContext } from "./components/kun-chat-history-context";
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bot, MessageSquare, Plus } from "@multica/ui/icons";
 import { toast } from "sonner";
@@ -262,7 +261,7 @@ export function ChatPage() {
   useRegisterCommandBarContext(
     useMemo(
       () =>
-        commandBarSession && !commandBarSession.read_only
+        commandBarSession
           ? {
               kind: "chat",
               session: commandBarSession,
@@ -463,14 +462,14 @@ export function ChatPage() {
         >
           <EmptyState
             agent={c.activeAgent}
-      <KunChatHistoryContext session={c.currentSession} projects={c.projects} />
-      {!c.isReadOnly && <>
             hasSessions={c.sessions.length > 0}
             onPickPrompt={c.sendConversationStarter}
           />
         </div>
       )}
 
+      <KunChatHistoryContext session={c.currentSession} projects={c.projects} />
+      {!c.isReadOnly && <>
       <CollapsibleSlot slotKey="chat-status-banner" visible={statusBanner !== null}>
         {statusBanner}
       </CollapsibleSlot>

@@ -1665,6 +1665,16 @@ func (h *Handler) deleteWorkspaceDataTimed(ctx context.Context, wsID pgtype.UUID
 		}
 	}
 
+	// kunpatch: the bulk purge deletes tasks, which scope the patch's input rows,
+	// so sweep those rows first (idempotent; the teardown repeats it).
+	if ktx, err := h.TxStarter.Begin(ctx); err != nil {
+		return timings, workspaceDeleteStepError{step: "begin kunpatch cleanup", err: err}
+	} else if err := deleteKunPatchWorkspaceRows(ctx, ktx, wsID); err != nil {
+		_ = ktx.Rollback(ctx)
+		return timings, workspaceDeleteStepError{step: "delete kunpatch rows", err: err}
+	} else if err := ktx.Commit(ctx); err != nil {
+		return timings, workspaceDeleteStepError{step: "commit kunpatch cleanup", err: err}
+	}
 	bulkStart := time.Now()
 	if step, err := h.purgeWorkspaceBulkData(ctx, wsID); err != nil {
 		return timings, workspaceDeleteStepError{step: step, err: err}
@@ -1784,15 +1794,15 @@ func (h *Handler) deleteWorkspaceDataTimed(ctx context.Context, wsID pgtype.UUID
 			run:  func() error { return qtx.DeleteChatPinnedAgentsByWorkspace(ctx, wsID) },
 		},
 		{
+			// Task ownership must still be available to scope patch inputs.
+			name: "delete kunpatch rows",
+			run:  func() error { return deleteKunPatchWorkspaceRows(ctx, tx, wsID) },
+		},
+		{
 			// Bounded batches. Replaces both the task-keyed arms of the old
 			// leaf data statement and the separate whole-workspace task delete.
 			name: "delete tasks",
 			run:  func() error { return deleteWorkspaceTasks(ctx, qtx, wsID) },
-		},
-		{
-			// Task ownership must still be available to scope patch inputs.
-			name: "delete kunpatch rows",
-			run:  func() error { return deleteKunPatchWorkspaceRows(ctx, tx, wsID) },
 		},
 		{
 			name: "delete Qoder Cloud Agents connection",

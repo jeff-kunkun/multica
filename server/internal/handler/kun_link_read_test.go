@@ -107,7 +107,7 @@ func TestKunLinkReadMembershipAndOriginatorRefusals(t *testing.T) {
 		{"automation", `UPDATE agent_task_queue SET originator_source='trigger_owner' WHERE originator_user_id=$1`, 403},
 		{"delegated", `UPDATE agent_task_queue SET originator_source='delegation' WHERE originator_user_id=$1`, 403},
 		{"no-originator", `UPDATE agent_task_queue SET originator_user_id=NULL WHERE originator_user_id=$1`, 403},
-		{"finished", `UPDATE agent_task_queue SET status='completed' WHERE originator_user_id=$1`, 403},
+		{"finished", `UPDATE agent_task_queue SET status='completed' WHERE originator_user_id=$1`, 401},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -198,7 +198,8 @@ func TestKunLinkReadHumanAndForgedAgentHeaders(t *testing.T) {
 	dbfx.Exec(t, `UPDATE issue SET project_id=$1 WHERE id=$2`, project, f.issue)
 	kunLinkCall(t, req.Clone(req.Context()), 404)
 	dbfx.Exec(t, `UPDATE member SET role='admin' WHERE workspace_id=$1 AND user_id=$2`, f.ws, testUserID)
-	kunLinkCall(t, req.Clone(req.Context()), 200)
+	// v0.17.0: workspace admins no longer see private projects they are not members of.
+	kunLinkCall(t, req.Clone(req.Context()), 404)
 }
 
 func TestKunLinkReadExpiredToken(t *testing.T) {
