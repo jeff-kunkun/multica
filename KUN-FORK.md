@@ -1,5 +1,7 @@
 # jeff-kunkun / multica 魔改分支
 
+> 注意：下面「上游同步流程」是旧流程（把官方 merge 进 `kun`）。升级到官方 v0.17.0 以 [AGENTS.md](AGENTS.md) 顶部「跟官方更新的步骤」为准（从官方 tag 起新分支、逐个 cherry-pick 补丁）；本文件待条目 322/308 收口后更新。
+
 这是 [jeff-kunkun/multica](https://github.com/jeff-kunkun/multica) 的魔改主线，fork 自官方 [multica-ai/multica](https://github.com/multica-ai/multica)。
 
 本地工作副本：`~/.agents/multica`。

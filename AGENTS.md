@@ -18,7 +18,7 @@ Multica is a task management platform where people and agents collaborate on iss
 3. 先 dev 后生产：先在临时实例演练，dev 验证通过再上生产，生产选在凌晨低峰（北京时间周日凌晨）。
 4. 备份和回退：升级前必须先备份生产库（库 7.6GB、附件卷 29GB，服务器根盘只剩约 7G，备份放哪待补，见 308 报告）；回退 = 切回现在的 `0.9.0-kun.20261114.1` 镜像（镜像 tar 在服务器 `/opt/d21-release`）加升级前的库备份。回退步骤待 308 报告定稿后补。
 5. 数据库注意：生产库有 262 条旧 kun 分叉迁移（编号 469–774，与官方 0.10–0.16 编号撞号但名字不同）。直升官方会出错，必须先在临时库演练。迁移方案：见 308 报告，待补。
-6. 补丁的表和列只放 `server/kunpatch-schema/`（幂等 SQL），不新增官方编号的迁移。每次同步后更新 PATCHES.md。
+6. 补丁的表和列只放 `server/kunpatch-schema/`（幂等 SQL），不新增官方编号的迁移（这个目录和 `server/kunpatch-d21-write/` 目前只在 `kun-v0.9-prod` 分支里，升级时随补丁带到新分支）。每次同步后更新 PATCHES.md。
 7. 构建后把源码 bundle 推回仓库（这次生产的源码只在旧机器上，补推才有现在的分支）。
 
 > 旧的 `KUN-FORK.md` 描述的是旧同步流程（merge 官方进 `kun`），升级到 v0.17.0 前以本节为准；`KUN-FORK.md` 待 322/308 收口后更新。
