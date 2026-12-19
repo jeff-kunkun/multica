@@ -27,14 +27,17 @@ vi.mock("../../common/actor-avatar", () => ({
   ActorAvatar: () => null,
 }));
 
+vi.mock("./chat-wakeups", () => ({
+  ChatWakeupHeaderButton: () => null,
+  useChatWakeups: () => [],
+}));
+
 vi.mock("../../navigation", () => ({
   AppLink: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
   useNavigation: () => ({ push: pushMock }),
 }));
-
-vi.mock("../../issues/components/kun-progress-title", () => ({ KunProgressTitle: () => null }));
 
 import { ChatSessionHeader } from "./chat-session-header";
 
@@ -58,19 +61,6 @@ const session: ChatSession = {
 };
 
 describe("ChatSessionHeader breadcrumb", () => {
-  it("disables renaming and management actions for a workspace reader", () => {
-    render(
-      <I18nProvider locale="en" resources={TEST_RESOURCES}>
-        <ChatSessionHeader session={{ ...session, read_only: true }} agent={null} />
-      </I18nProvider>,
-    );
-    const title = screen.getByRole("button", { name: "Original title" });
-    expect(title).toBeDisabled();
-    fireEvent.click(title);
-    expect(screen.queryByRole("textbox", { name: RENAME_LABEL })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
-  });
-
   it("leads with the agent as a link to its page, then the chat title", () => {
     const agent = { id: "agent-1", name: "Lambda" } as Agent;
     render(
@@ -257,5 +247,29 @@ describe("ChatSessionHeader rename keyboard behavior", () => {
     expect(updateMutate).not.toHaveBeenCalled();
     expect(screen.queryByRole("textbox", { name: RENAME_LABEL })).not.toBeInTheDocument();
     expect(screen.getByText("Original title")).toBeInTheDocument();
+  });
+
+  it("resets inline rename state when switching to another session", () => {
+    const nextSession: ChatSession = {
+      ...session,
+      id: "session-2",
+      title: "Next session",
+    };
+    const { rerender } = render(
+      <I18nProvider locale="en" resources={TEST_RESOURCES}>
+        <ChatSessionHeader session={session} agent={null} />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Original title" }));
+    expect(screen.getByRole("textbox", { name: RENAME_LABEL })).toBeInTheDocument();
+
+    rerender(
+      <I18nProvider locale="en" resources={TEST_RESOURCES}>
+        <ChatSessionHeader session={nextSession} agent={null} />
+      </I18nProvider>,
+    );
+
+    expect(screen.queryByRole("textbox", { name: RENAME_LABEL })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next session" })).toBeInTheDocument();
   });
 });

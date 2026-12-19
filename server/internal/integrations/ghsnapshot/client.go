@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -85,8 +86,8 @@ type cachedToken struct {
 //     deployment; the caller degrades the whole feature off.
 //   - Key present but malformed → (nil, err): operator-actionable, surface it.
 func NewClientFromEnv() (*Client, error) {
-	appID := kunGitHubEnv("GITHUB_APP_ID")           /* kunpatch 16 */
-	pemKey := kunGitHubEnv("GITHUB_APP_PRIVATE_KEY") /* kunpatch 16 */
+	appID := strings.TrimSpace(os.Getenv("GITHUB_APP_ID"))
+	pemKey := strings.TrimSpace(os.Getenv("GITHUB_APP_PRIVATE_KEY"))
 	if appID == "" || pemKey == "" {
 		return nil, nil
 	}

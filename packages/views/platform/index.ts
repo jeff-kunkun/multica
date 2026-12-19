@@ -17,12 +17,25 @@ export {
   type ValidateLocalDirectoryResult,
 } from "./local-directory";
 export {
+  hasDirectGithubStarBridge,
+  checkDirectGithubStar,
+  starDirectGithubRepo,
+  useGithubStarLocalStore,
+  type DirectGithubStarGrant,
+  type DirectGithubStarProbeResult,
+  type GithubStarStatus,
+} from "./github-star";
+export {
   themeFolderAPI,
   type ThemeFolderAPI,
   type ThemeFolderFile,
   type ThemeFolderSnapshot,
   type ThemeFolderWriteResult,
 } from "./theme-folder";
+export {
+  localVoiceAPI,
+  type LocalVoiceAPI,
+} from "./local-voice";
 export {
   useLocalDaemonStatus,
   type LocalDaemonStatus,

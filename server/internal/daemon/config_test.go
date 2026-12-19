@@ -166,8 +166,10 @@ func TestLoadConfig_WSClaimPollIntervalPrecedence(t *testing.T) {
 	}
 }
 
-// This distribution retains completed task environments unless explicitly configured.
-func TestLoadConfig_CompletedTaskTTLDefaultsDisabledOnEveryServer(t *testing.T) {
+// The completed-task retention bound is on by default for every server, not
+// just Multica Cloud: a self-hosted or team-hosted daemon whose issues sit open
+// fills its disk just as fast. The env var still overrides in both directions.
+func TestLoadConfig_CompletedTaskTTLDefaultsBoundedOnEveryServer(t *testing.T) {
 	stageFakeAgent(t)
 	redirectTestHome(t, t.TempDir())
 	t.Setenv("SHELL", filepath.Join(t.TempDir(), "missing-shell"))
@@ -189,11 +191,11 @@ func TestLoadConfig_CompletedTaskTTLDefaultsDisabledOnEveryServer(t *testing.T) 
 			if err != nil {
 				t.Fatalf("LoadConfig with default completed-task TTL: %v", err)
 			}
-			if cfg.GCCompletedTaskTTL != 0 {
-				t.Fatalf("GCCompletedTaskTTL = %s, want disabled", cfg.GCCompletedTaskTTL)
+			if cfg.GCCompletedTaskTTL != 14*24*time.Hour {
+				t.Fatalf("GCCompletedTaskTTL = %s, want 14d", cfg.GCCompletedTaskTTL)
 			}
 
-			// An explicit 0 also keeps the policy disabled.
+			// An explicit 0 restores keep-until-terminal retention.
 			t.Setenv("MULTICA_GC_COMPLETED_TASK_TTL", "0")
 			cfg, err = LoadConfig(overrides)
 			if err != nil {
@@ -953,6 +955,18 @@ func TestLoadConfig_CodexSemanticInactivityDerivesFromWatchdog(t *testing.T) {
 	t.Setenv("MULTICA_AGENT_TOOL_WATCHDOG", "")
 	if got := load(t).CodexSemanticInactivityTimeout; got != DefaultCodexSemanticInactivityTimeout {
 		t.Fatalf("CodexSemanticInactivityTimeout = %s, want the codex built-in %s when watchdogs are off", got, DefaultCodexSemanticInactivityTimeout)
+	}
+
+	// A configured tool budget cannot enable the daemon watchdog or determine
+	// Codex's default when the daemon watchdog is off.
+	t.Setenv("MULTICA_AGENT_TOOL_WATCHDOG", "9h")
+	if got := load(t).CodexSemanticInactivityTimeout; got != DefaultCodexSemanticInactivityTimeout {
+		t.Fatalf("CodexSemanticInactivityTimeout = %s, want %s with a disabled idle watchdog and a configured tool budget", got, DefaultCodexSemanticInactivityTimeout)
+	}
+
+	t.Setenv("MULTICA_CODEX_SEMANTIC_INACTIVITY_TIMEOUT", "20m")
+	if got := load(t).CodexSemanticInactivityTimeout; got != 20*time.Minute {
+		t.Fatalf("CodexSemanticInactivityTimeout = %s, want explicit 20m with the daemon watchdog disabled", got)
 	}
 }
 
@@ -1884,4 +1898,32 @@ func TestApplyOpenclawOverride_CLITimeout(t *testing.T) {
 			t.Errorf("%s must not be set when the field is empty", execenv.OpenclawCLITimeoutEnv)
 		}
 	})
+}
+
+func TestLoadConfig_CodexInheritUserHooks(t *testing.T) {
+	stageFakeAgent(t)
+	for _, tc := range []struct {
+		profile bool
+		env     string
+		want    bool
+	}{
+		{false, "", false},
+		{true, "", true},
+		{true, "0", false},
+		{false, "1", true},
+		{true, "off", false},
+	} {
+		t.Setenv("MULTICA_CODEX_INHERIT_USER_HOOKS", tc.env)
+		cfg, err := LoadConfig(Overrides{
+			ServerURL:             "http://localhost:8080",
+			WorkspacesRoot:        t.TempDir(),
+			CodexInheritUserHooks: tc.profile,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.CodexInheritUserHooks != tc.want || cfg.CodexHooksEnvOverride != (tc.env != "") {
+			t.Errorf("profile=%v env=%q: got %v", tc.profile, tc.env, cfg.CodexInheritUserHooks)
+		}
+	}
 }

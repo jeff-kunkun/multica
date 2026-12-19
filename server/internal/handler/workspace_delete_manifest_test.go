@@ -2,9 +2,6 @@ package handler
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"regexp"
 	"sort"
 	"testing"
 )
@@ -28,6 +25,7 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"agent_builder_draft":                workspaceDelete,
 	"agent_invocation_target":            workspaceDelete,
 	"agent_runtime":                      workspaceDelete,
+	"data_encryption_key":                workspaceDeleteKeep, // Global data keys, not workspace-owned.
 	"agent_skill":                        workspaceDelete,
 	"agent_task_queue":                   workspaceDelete,
 	"agent_to_label":                     workspaceDelete,
@@ -58,15 +56,28 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"chat_pinned_agent":                  workspaceDelete,
 	"chat_session":                       workspaceDelete,
 	"chat_submission_receipt":            workspaceDelete,
+	"chat_wakeup":                        workspaceDelete,
+	"cli_login_code":                     workspaceDeleteKeep, // Account-scoped one-time login codes; account deletion removes them.
 	"client_usage_daily":                 workspaceDeleteDetach,
 	"comment":                            workspaceDelete,
+	"comment_idempotency_receipt":        workspaceDelete,
+	"comment_delivery_obligation":        workspaceDelete,
 	"comment_reaction":                   workspaceDelete,
 	"contact_sales_inquiry":              workspaceDeleteKeep,
 	"daemon_connection":                  workspaceDelete,
 	"daemon_token":                       workspaceDelete,
+	"dashboard_range_view":               workspaceDelete,
 	"dingtalk_group_presence":            workspaceDelete,
 	"dingtalk_bot_identity":              workspaceDelete,
 	"dingtalk_group_route":               workspaceDelete,
+	"doc":                                workspaceDelete,
+	"doc_collab_state":                   workspaceDelete,
+	"doc_comment":                        workspaceDelete,
+	"doc_folder":                         workspaceDelete,
+	"doc_revision":                       workspaceDelete,
+	"doc_version":                        workspaceDelete,
+	"entitlement_feature_attempt":        workspaceDelete,
+	"entitlement_limit_overage":          workspaceDelete,
 	"feedback":                           workspaceDeleteDetach,
 	"github_installation":                workspaceDelete,
 	"github_pending_check_suite":         workspaceDelete,
@@ -82,8 +93,12 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"issue_child_event":                  workspaceDelete,
 	"issue_view":                         workspaceDelete,
 	"issue_view_preference":              workspaceDelete,
+	"issue_blocker":                      workspaceDelete,
 	"issue_dependency":                   workspaceDelete,
+	"issue_description_collab_state":     workspaceDelete,
+	"issue_description_revision":         workspaceDelete,
 	"issue_label":                        workspaceDelete,
+	"issue_notify_cursor":                workspaceDelete,
 	"issue_property":                     workspaceDelete,
 	"issue_pr_automation":                workspaceDelete,
 	"issue_pull_request":                 workspaceDelete,
@@ -106,11 +121,18 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"lark_user_binding":                  workspaceDelete,
 	"maintenance_job":                    workspaceDeleteKeep, // Global maintenance audit history, not workspace-owned.
 	"member":                             workspaceDelete,
+	"member_search_access":               workspaceDelete,
 	"member_delegation_day":              workspaceDeleteKeep, // user-scoped telemetry ledger, no workspace_id
 	"agent_mcp_server":                   workspaceDelete,
+	"mcp_oauth_auth_code":                workspaceDelete,
+	"mcp_oauth_client":                   workspaceDeleteKeep, // Global OAuth DCR client registrations, not workspace-owned.
+	"mcp_oauth_grant":                    workspaceDelete,
+	"mcp_oauth_token":                    workspaceDelete,
+	"mcp_call_log":                       workspaceDelete,
 	"workspace_mcp_server":               workspaceDelete,
+	"workspace_object_purge":             workspaceDeleteSettle, // Durable purge intent for the deleted workspace's stored objects.
 	"notification_preference":            workspaceDelete,
-	"personal_access_token":              workspaceDeleteKeep,
+	"personal_access_token":              workspaceDelete, // workspace-bound PATs are deleted; global PATs (workspace_id IS NULL) stay
 	"pinned_item":                        workspaceDelete,
 	"plugin_installation":                workspaceDelete,
 	"plugin_hook_schedule":               workspaceDelete,
@@ -121,6 +143,7 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"plugin_package_version":             workspaceDelete,
 	"plugin_package_file":                workspaceDelete,
 	"project":                            workspaceDelete,
+	"project_folder":                     workspaceDelete,
 	"project_member":                     workspaceDelete,
 	"project_subscriber":                 workspaceDelete,
 	"project_resource":                   workspaceDelete,
@@ -140,7 +163,9 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"sys_cron_executions":                workspaceDeleteKeep,
 	"theme_store_download":               workspaceDeleteKeep, // per registry theme, not workspace-owned
 	"task_context_receipt":               workspaceDelete,
+	"runtime_rate_limit":                 workspaceDelete,
 	"task_message":                       workspaceDelete,
+	"chat_task_supplement":               workspaceDelete,
 	"task_supplement":                    workspaceDelete,
 	"task_supplement_capability":         workspaceDelete,
 	"task_token":                         workspaceDelete,
@@ -149,18 +174,26 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"task_usage_hourly_dirty":            workspaceDelete,
 	"task_usage_hourly_rollup_state":     workspaceDeleteKeep,
 	"user":                               workspaceDeleteKeep,
-	"user_composio_connection":           workspaceDeleteKeep,
+	"user_composio_connection":           workspaceDelete, // personal accounts made in the workspace; older rows have no workspace and stay
 	"vcs_commit_status":                  workspaceDelete,
 	"vcs_connection":                     workspaceDelete,
 	"vcs_pull_request":                   workspaceDelete,
 	"verification_code":                  workspaceDeleteKeep,
+	"account_deletion":                   workspaceDeleteKeep, // Account-scoped deletion audit, not workspace-owned.
+	"verification_code_lockout":          workspaceDeleteKeep,
 	"webhook_delivery":                   workspaceDelete,
 	"wecom_install_session":              workspaceDelete,
+	"weixin_login_session":               workspaceDelete,
+	"weixin_account_state":               workspaceDelete,
 	"workspace_composio_connection":      workspaceDelete,
+	"remote_app_connection":              workspaceDelete, // team rows (owner_id = workspace) and personal rows made in the workspace
+	"lark_app_connection":                workspaceDelete, // team rows (owner_id = workspace) and personal rows made in the workspace
+	"remote_app_oauth_client":            workspaceDeleteKeep,
 	"agent_app":                          workspaceDelete,
 	"app_action_rule":                    workspaceDelete,
 	"app_action_request":                 workspaceDelete,
 	"app_tool_call":                      workspaceDelete,
+	"app_tool_call_quota_period":         workspaceDelete,
 	"issue_environment":                  workspaceDelete,
 	"issue_environment_command":          workspaceDelete,
 	"issue_environment_config":           workspaceDelete,
@@ -169,51 +202,6 @@ var workspaceDeletionManifest = map[string]workspaceDeleteAction{
 	"workspace":                          workspaceDelete,
 	"workspace_invitation":               workspaceDelete,
 	"workspace_share_link":               workspaceDelete,
-}
-
-// kunWorkspaceDeletionManifest classifies kunpatch-schema tables. They exist
-// only when the patch schema is installed, so absence is not drift; presence
-// requires the same explicit decision as an official table. Teardown is in
-// kun_workspace_delete.go.
-var kunWorkspaceDeletionManifest = map[string]workspaceDeleteAction{
-	"issue_progress":           workspaceDelete,
-	"chat_session_progress":    workspaceDelete,
-	"kun_repo_connection":      workspaceDelete,
-	"kun_run_input":            workspaceDelete, // task ownership through agent, issue or runtime; before task deletion
-	"kun_run_input_capability": workspaceDelete, // same task ownership selector
-	"password_reset_audit":     workspaceDeleteDetach,
-	"github_app_credential":    workspaceDeleteDetach, // instance-wide singleton
-	"user_password_credential": workspaceDeleteKeep,
-	"signup_totp_used_step":    workspaceDeleteKeep,
-}
-
-// Check the checked-in patch schema even on official-only test databases, where
-// accepting absent optional tables must not hide a newly unclassified table.
-func TestKunWorkspaceDeletionManifestCoversPatchSchema(t *testing.T) {
-	files, err := filepath.Glob("../../kunpatch-schema/*.sql")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("find patch schema: files=%d error=%v", len(files), err)
-	}
-	createTable := regexp.MustCompile(`(?im)^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z_0-9]*)\s*\(`)
-	actual := make(map[string]bool)
-	for _, file := range files {
-		contents, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, match := range createTable.FindAllSubmatch(contents, -1) {
-			table := string(match[1])
-			actual[table] = true
-			if _, ok := kunWorkspaceDeletionManifest[table]; !ok {
-				t.Errorf("patch table %s has no workspace deletion classification", table)
-			}
-		}
-	}
-	for table := range kunWorkspaceDeletionManifest {
-		if !actual[table] {
-			t.Errorf("classified patch table %s has no schema declaration", table)
-		}
-	}
 }
 
 func TestWorkspaceDeletionManifestCoversPublicSchema(t *testing.T) {
@@ -246,9 +234,6 @@ ORDER BY tablename
 
 	var unclassified, missing []string
 	for table := range actual {
-		if _, ok := kunWorkspaceDeletionManifest[table]; ok {
-			continue
-		}
 		if _, ok := workspaceDeletionManifest[table]; !ok {
 			unclassified = append(unclassified, table)
 		}
@@ -287,16 +272,7 @@ WHERE table_schema = 'public'
 		t.Fatalf("iterate workspace_id tables: %v", err)
 	}
 
-	classified := make(map[string]workspaceDeleteAction, len(workspaceDeletionManifest)+len(kunWorkspaceDeletionManifest))
 	for table, action := range workspaceDeletionManifest {
-		classified[table] = action
-	}
-	for table, action := range kunWorkspaceDeletionManifest {
-		if _, ok := actual[table]; ok {
-			classified[table] = action
-		}
-	}
-	for table, action := range classified {
 		_, hasWorkspaceID := withWorkspaceID[table]
 		switch action {
 		case workspaceDeleteKeep:

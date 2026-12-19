@@ -42,11 +42,7 @@ const LAUNCHER_ENV_NAMES = new Set([
  * way, so its env reaches the daemon untouched.
  */
 export function daemonSpawnEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const spawnEnv: NodeJS.ProcessEnv = {
-    ...env,
-    MULTICA_LAUNCHED_BY: "desktop",
-    MULTICA_GC_COMPLETED_TASK_TTL: env.MULTICA_GC_COMPLETED_TASK_TTL?.trim() || "0",
-  };
+  const spawnEnv: NodeJS.ProcessEnv = { ...env, MULTICA_LAUNCHED_BY: "desktop" };
   if (spawnEnv.NODE_ENV_ELECTRON_VITE === undefined) return spawnEnv;
 
   const scriptDir = spawnEnv.PNPM_SCRIPT_SRC_DIR;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { KunAccountSwitch } from "./kun-account-switch"; // kunpatch 09
 import type { Agent, AgentRuntime, MemberWithUser } from "@multica/core/types";
 import { providerSupportsMcpConfig } from "@multica/core/agents";
 import { useFeatureEnabled } from "@multica/core/config";
@@ -31,6 +30,7 @@ import { McpConfigTab } from "./tabs/mcp-config-tab";
 import { AgentAppsTab } from "./tabs/agent-apps-tab";
 import { QoderAgentTab } from "./tabs/qoder-agent-tab";
 import { RuntimeConfigTab } from "./tabs/runtime-config-tab";
+import { AgentLifecycleSection } from "./agent-lifecycle-section";
 import { AgentDetailInspector } from "./agent-detail-inspector";
 import { AgentAccessSettings } from "./agent-access-settings";
 import { useT } from "../../i18n";
@@ -91,6 +91,8 @@ interface AgentAdvancedSettingsProps {
   /** The open section, or `null` when the dialog is closed. */
   section: AdvancedSection | null;
   onSectionChange: (section: AdvancedSection | null) => void;
+  /** Present when the caller may archive or restore this agent. */
+  lifecycle?: { onArchive: () => void; onRestore: () => void };
 }
 
 /**
@@ -108,6 +110,7 @@ export function AgentAdvancedSettings({
   canEdit,
   section,
   onSectionChange,
+  lifecycle,
 }: AgentAdvancedSettingsProps) {
   const { t } = useT("agents");
   const composioMCPAppsEnabled = useFeatureEnabled(
@@ -194,7 +197,7 @@ export function AgentAdvancedSettings({
           if (!open) request(null);
         }}
       >
-        <DialogContent className="flex h-[min(85dvh,52rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+        <DialogContent className="flex h-[min(85%,52rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
           <DialogHeader className="shrink-0 gap-1 border-b px-5 py-4 pr-12">
             <DialogTitle>{t(($) => $.detail.settings)}</DialogTitle>
             <DialogDescription className="truncate">{agent.name}</DialogDescription>
@@ -259,6 +262,9 @@ export function AgentAdvancedSettings({
                 <div className="mt-6">
                   {active.id === "general" && (
                     <AgentDetailInspector
+                      // One form per user and agent: its pending edits and
+                      // save queue stay bound to who made them, and where.
+                      key={`${currentUserId}:${agent.id}`}
                       agent={agent}
                       runtime={runtime}
                       runtimes={runtimes}
@@ -266,6 +272,15 @@ export function AgentAdvancedSettings({
                       currentUserId={currentUserId}
                       canEdit={canEdit}
                       onUpdate={onUpdate}
+                      footer={
+                        lifecycle ? (
+                          <AgentLifecycleSection
+                            archived={!!agent.archived_at}
+                            onArchive={lifecycle.onArchive}
+                            onRestore={lifecycle.onRestore}
+                          />
+                        ) : null
+                      }
                     />
                   )}
                   {active.id === "access" && (
@@ -273,15 +288,13 @@ export function AgentAdvancedSettings({
                       agent={agent}
                       members={members}
                       currentUserId={currentUserId}
+                      canEdit={canEdit}
                       onDirtyChange={setDirty}
                       onUpdate={onUpdate}
                     />
                   )}
                   {active.id === "env" && (
-                    <>
-                      <KunAccountSwitch agent={agent} runtime={runtime} canEdit={canEdit} onUpdate={onUpdate} /> {/* kunpatch 09 */}
-                      <EnvTab agent={agent} onDirtyChange={setDirty} />
-                    </>
+                    <EnvTab agent={agent} onDirtyChange={setDirty} />
                   )}
                   {active.id === "custom_args" && (
                     <CustomArgsTab

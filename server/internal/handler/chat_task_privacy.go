@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"net/http"
+	"context"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
@@ -15,8 +15,7 @@ import (
 // redactForeignChatTaskContent clears the content of every chat task in resp
 // that viewerID did not start. tasks[i] must be the row behind resp[i]. A chat
 // task whose session can no longer be resolved is treated as foreign.
-func (h *Handler) redactForeignChatTaskContent(r *http.Request, viewerID string, tasks []db.AgentTaskQueue, resp []AgentTaskResponse) error {
-	ctx := r.Context()
+func (h *Handler) redactForeignChatTaskContent(ctx context.Context, viewerID string, tasks []db.AgentTaskQueue, resp []AgentTaskResponse) error {
 	seen := map[pgtype.UUID]bool{}
 	var sessionIDs []pgtype.UUID
 	for _, t := range tasks {
@@ -41,9 +40,6 @@ func (h *Handler) redactForeignChatTaskContent(r *http.Request, viewerID string,
 			continue
 		}
 		if owner, ok := owners[t.ChatSessionID]; ok && owner != "" && owner == viewerID {
-			continue
-		}
-		if h.kunCanReadChatTask(r, h.resolveWorkspaceID(r), t.ChatSessionID) {
 			continue
 		}
 		resp[i].Result = nil

@@ -82,13 +82,11 @@ func (h *Handler) ListIssueUnread(w http.ResponseWriter, r *http.Request) {
 
 // MarkIssueRead clears the caller's unread mark on an issue.
 func (h *Handler) MarkIssueRead(w http.ResponseWriter, r *http.Request) {
-	r = kunReadIntent(r)
 	h.setIssueUnread(w, r, false)
 }
 
 // MarkIssueUnread marks an issue unread for the caller.
 func (h *Handler) MarkIssueUnread(w http.ResponseWriter, r *http.Request) {
-	r = kunReadIntent(r)
 	h.setIssueUnread(w, r, true)
 }
 

@@ -53,7 +53,6 @@ func (h *Handler) GetProjectSubscription(w http.ResponseWriter, r *http.Request)
 
 // SubscribeToProject — PUT /api/projects/{id}/subscription
 func (h *Handler) SubscribeToProject(w http.ResponseWriter, r *http.Request) {
-	r = kunReadIntent(r)
 	project, userID, ok := h.loadProjectForSubscription(w, r)
 	if !ok {
 		return
@@ -71,7 +70,6 @@ func (h *Handler) SubscribeToProject(w http.ResponseWriter, r *http.Request) {
 
 // UnsubscribeFromProject — DELETE /api/projects/{id}/subscription
 func (h *Handler) UnsubscribeFromProject(w http.ResponseWriter, r *http.Request) {
-	r = kunReadIntent(r)
 	project, userID, ok := h.loadProjectForSubscription(w, r)
 	if !ok {
 		return

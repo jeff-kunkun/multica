@@ -398,7 +398,7 @@ func TestCreateWorktreeContextCancelsRunningGitProcessTree(t *testing.T) {
 	}
 }
 
-func TestBareDirName(t *testing.T) {
+func TestLegacyBareDirName(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		input, want string
@@ -417,8 +417,8 @@ func TestBareDirName(t *testing.T) {
 		{"", "repo.git"},
 	}
 	for _, tt := range tests {
-		if got := bareDirName(tt.input); got != tt.want {
-			t.Errorf("bareDirName(%q) = %q, want %q", tt.input, got, tt.want)
+		if got := legacyBareDirName(tt.input); got != tt.want {
+			t.Errorf("legacyBareDirName(%q) = %q, want %q", tt.input, got, tt.want)
 		}
 	}
 }
@@ -1168,6 +1168,9 @@ func TestLocalCloneArgsOnlyDisablesHardlinksOnWindows(t *testing.T) {
 			args := localCloneArgs(tt.goos, barePath, checkoutPath)
 			got := false
 			for _, arg := range args {
+				if arg == "--local" || arg == "-l" {
+					t.Fatalf("localCloneArgs(%q) must not force %q, which makes cross-filesystem hardlink fallback fail (args: %v)", tt.goos, arg, args)
+				}
 				if arg == "--no-hardlinks" {
 					got = true
 				}

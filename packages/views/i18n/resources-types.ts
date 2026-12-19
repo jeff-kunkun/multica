@@ -1,3 +1,4 @@
+import type docs from "../locales/en/docs.json";
 import "i18next";
 // Pulls in the `ui` namespace augmentation owned by packages/ui — see
 // packages/ui/types/i18next.ts. Side-effect import is required for views'
@@ -5,7 +6,6 @@ import "i18next";
 import "@multica/ui/i18n-types";
 import type common from "../locales/en/common.json";
 import type auth from "../locales/en/auth.json";
-import type kunPassword from "../locales/en/kun-password.json"; // kunpatch 01
 import type settings from "../locales/en/settings.json";
 import type issues from "../locales/en/issues.json";
 import type agents from "../locales/en/agents.json";
@@ -45,9 +45,9 @@ import type billing from "../locales/en/billing.json";
 // selector form standalone without depending on @multica/views.
 declare global {
   interface I18nResources {
+    docs: typeof docs;
     common: typeof common;
     auth: typeof auth;
-    "kun-password": typeof kunPassword; // kunpatch 01
     settings: typeof settings;
     issues: typeof issues;
     agents: typeof agents;
