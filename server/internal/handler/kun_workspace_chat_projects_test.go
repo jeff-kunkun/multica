@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/multica-ai/multica/server/internal/testutil"
@@ -62,5 +63,30 @@ VALUES ($1,$2,$3,0),($1,$2,$4,1),($1,$2,$5,2)`, testWorkspaceID, session, primar
 	var count int
 	if tx.QueryRow(ctx, `SELECT count(*) FROM chat_session_project WHERE chat_session_id=$1`, session).Scan(&count) != nil || count != 3 {
 		t.Fatal("read changed legacy data")
+	}
+}
+
+func TestKunWorkspaceChatReadHidesPrivateProjectChats(t *testing.T) {
+	t.Setenv("MULTICA_KUN_WORKSPACE_CHAT_READ", "1")
+	f := newPrivateProjectFixture(t)
+	agent := createHandlerTestAgent(t, "D21 private reader", []byte("[]"))
+	session := dbfx.ChatSession(t, agent, testutil.Cols{"project_id": f.projectID})
+	for _, tc := range []struct {
+		name string
+		user string
+		want int
+	}{
+		{"outsider member", f.outsider, 404},
+		{"outsider admin", f.outsideAdmin, 404},
+		{"project member", f.insider, 200},
+		{"creator", testUserID, 200},
+	} {
+		w := kunChatCall(t, testHandler, testHandler.GetChatSession, tc.user, testWorkspaceID, "GET", "sessionId", session, "")
+		kunChatStatus(t, w, tc.want)
+		list := kunChatCall(t, testHandler, testHandler.ListChatSessions, tc.user, testWorkspaceID, "GET", "", "", "")
+		kunChatStatus(t, list, 200)
+		if listed := strings.Contains(list.Body.String(), session); listed != (tc.want == 200) {
+			t.Errorf("%s: listed=%v want %v", tc.name, listed, tc.want == 200)
+		}
 	}
 }

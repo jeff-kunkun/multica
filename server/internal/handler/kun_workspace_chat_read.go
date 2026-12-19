@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/multica-ai/multica/server/internal/projectaccess"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
@@ -40,6 +41,28 @@ func (h *Handler) kunWorkspaceChatReader(r *http.Request, workspaceID string) bo
 	return err == nil && (member.Role == "member" || member.Role == "admin" || member.Role == "owner")
 }
 
+// kunChatProjectsHidden reports whether the reader may not see a chat because
+// it belongs to a private project the reader cannot access. The creator keeps
+// access to their own session. Official project-visibility rules apply.
+func (h *Handler) kunChatProjectsHidden(r *http.Request, workspaceID string, creatorID pgtype.UUID, projectIDs []pgtype.UUID) (bool, error) {
+	user, err := util.ParseUUID(requestUserID(r))
+	if err != nil {
+		return true, nil
+	}
+	if creatorID.Valid && creatorID == user {
+		return false, nil
+	}
+	member, err := h.Queries.GetMemberByUserAndWorkspace(r.Context(), db.GetMemberByUserAndWorkspaceParams{UserID: user, WorkspaceID: parseUUID(workspaceID)})
+	if err != nil {
+		return true, nil
+	}
+	hidden, err := projectaccess.ForMember(r.Context(), h.Queries, member)
+	if err != nil {
+		return true, err
+	}
+	return !hidden.CanSeeProjects(projectIDs), nil
+}
+
 func (h *Handler) kunGateChatRead(w http.ResponseWriter, r *http.Request, userID, workspaceID, sessionID string) (db.ChatSession, bool) {
 	if !h.kunWorkspaceChatReader(r, workspaceID) {
 		return h.gatePublicChatSessionForUser(w, r, userID, workspaceID, sessionID)
@@ -54,6 +77,19 @@ func (h *Handler) kunGateChatRead(w http.ResponseWriter, r *http.Request, userID
 		writeError(w, http.StatusNotFound, "chat session not found")
 		return db.ChatSession{}, false
 	}
+	projects, err := h.kunSessionProjectIDs(r, session.ID, session.ProjectID)
+	if err == nil {
+		var hide bool
+		hide, err = h.kunChatProjectsHidden(r, workspaceID, session.CreatorID, projects)
+		if hide && err == nil {
+			writeError(w, http.StatusNotFound, "chat session not found")
+			return db.ChatSession{}, false
+		}
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to resolve project access")
+		return db.ChatSession{}, false
+	}
 	return session, true
 }
 
@@ -61,8 +97,16 @@ func (h *Handler) kunCanReadChatTask(r *http.Request, workspaceID string, sessio
 	if !sessionID.Valid || !h.kunWorkspaceChatReader(r, workspaceID) {
 		return false
 	}
-	_, err := h.Queries.GetChatSessionInWorkspace(r.Context(), db.GetChatSessionInWorkspaceParams{ID: sessionID, WorkspaceID: parseUUID(workspaceID)})
-	return err == nil
+	session, err := h.Queries.GetChatSessionInWorkspace(r.Context(), db.GetChatSessionInWorkspaceParams{ID: sessionID, WorkspaceID: parseUUID(workspaceID)})
+	if err != nil {
+		return false
+	}
+	projects, err := h.kunSessionProjectIDs(r, session.ID, session.ProjectID)
+	if err != nil {
+		return false
+	}
+	hide, err := h.kunChatProjectsHidden(r, workspaceID, session.CreatorID, projects)
+	return err == nil && !hide
 }
 
 // kunListWorkspaceChats is a read-only projection; no migration or dual write.
@@ -104,7 +148,48 @@ ORDER BY cs.updated_at DESC,cs.id`, parseUUID(workspaceID), requestUserID(r), r.
 		writeError(w, 500, "failed to read workspace chats")
 		return
 	}
+	if err := h.kunFilterHiddenChats(r, workspaceID, &resp); err != nil {
+		writeError(w, 500, "failed to resolve project access")
+		return
+	}
 	writeJSON(w, 200, resp)
+}
+
+// kunFilterHiddenChats drops sessions of private projects the reader cannot
+// see (the creator always keeps their own sessions).
+func (h *Handler) kunFilterHiddenChats(r *http.Request, workspaceID string, sessions *[]ChatSessionResponse) error {
+	kept := (*sessions)[:0]
+	for _, s := range *sessions {
+		ids := make([]pgtype.UUID, 0, len(s.ProjectIDs))
+		for _, id := range s.ProjectIDs {
+			ids = append(ids, parseUUID(id))
+		}
+		hide, err := h.kunChatProjectsHidden(r, workspaceID, parseUUID(s.CreatorID), ids)
+		if err != nil {
+			return err
+		}
+		if !hide {
+			kept = append(kept, s)
+		}
+	}
+	*sessions = kept
+	return nil
+}
+
+func (h *Handler) kunSessionProjectIDs(r *http.Request, sessionID, projectID pgtype.UUID) ([]pgtype.UUID, error) {
+	one := []ChatSessionResponse{{ID: uuidToString(sessionID)}}
+	if projectID.Valid {
+		id := uuidToString(projectID)
+		one[0].ProjectID = &id
+	}
+	if err := h.kunHydrateChatProjects(r, ctxWorkspaceID(r.Context()), one); err != nil {
+		return nil, err
+	}
+	out := make([]pgtype.UUID, 0, len(one[0].ProjectIDs))
+	for _, id := range one[0].ProjectIDs {
+		out = append(out, parseUUID(id))
+	}
+	return out, nil
 }
 
 // The legacy association table is optional on clean official installs. When
