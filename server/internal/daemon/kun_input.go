@@ -44,7 +44,7 @@ func (d *Daemon) kunRunInput(parent context.Context, backend agent.Backend, sess
 				err := d.client.postJSON(claimCtx, path+"/claim", struct{}{}, &input)
 				stop()
 				if err == nil && input.ID != "" {
-					prompt := formatTaskSupplementInstruction("member", "", input.Content)
+					prompt := formatTaskSupplementInstruction("member", "", input.Content, nil)
 					if input.Mode == "interrupt" {
 						prompt = agent.KunInterruptPrefix + prompt
 					}

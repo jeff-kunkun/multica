@@ -30,7 +30,7 @@ func TestKunBlockAttributionWritesAtomically(t *testing.T) {
 	if !ok {
 		t.Fatal("valid note rejected")
 	}
-	updated, err := testHandler.updateIssueWithStatusGuard(req.Context(), issue.WorkspaceID, "blocked", params)
+	updated, _, err := testHandler.updateIssueWithStatusGuard(req.Context(), issue.WorkspaceID, "blocked", params, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

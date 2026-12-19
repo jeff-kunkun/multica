@@ -41,7 +41,7 @@ func newKunLinkFixture(t *testing.T) kunLinkFixture {
 
 func kunLinkRouter() http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.Auth(testHandler.Queries, nil, nil, nil))
+	r.Use(middleware.Auth(testHandler.Queries, nil, nil))
 	testHandler.KunMount(KunScopeUser, r, KunRouteDeps{})
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.RequireWorkspaceMember(testHandler.Queries))

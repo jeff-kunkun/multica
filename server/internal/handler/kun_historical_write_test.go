@@ -149,7 +149,11 @@ func TestKunHistoricalWrite(t *testing.T) {
 		kunChatStatus(t, call(testHandler.UpdateIssue, reader, "PATCH", own, `{"project_id":"`+p+`"}`), 403)
 		req := newRequest("PATCH", "/v1/issues/"+issue, nil)
 		rec := httptest.NewRecorder()
-		_, ok := testHandler.pluginIssueForUser(rec, req, service.PluginActionCaller{WorkspaceID: parseUUID(testWorkspaceID), UserID: parseUUID(reader)}, issue)
+		readerMember, err := testHandler.Queries.GetMemberByUserAndWorkspace(context.Background(), db.GetMemberByUserAndWorkspaceParams{WorkspaceID: parseUUID(testWorkspaceID), UserID: parseUUID(reader)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, ok := testHandler.pluginIssueForUser(rec, req, service.PluginActionCaller{WorkspaceID: parseUUID(testWorkspaceID), UserID: parseUUID(reader)}, pluginActor{Type: "member", Member: readerMember}, issue)
 		if ok || rec.Code != 403 {
 			t.Fatal("plugin member bypassed historical gate")
 		}
