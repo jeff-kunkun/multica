@@ -19,12 +19,15 @@ Multica is a task management platform where people and agents collaborate on iss
 4. 备份和回退（方案已在云机的生产数据副本上演练，细节见 308 报告 /tmp/r308-final.txt；**生产还没升级，上线日期等 owner 定**）：
    - 备份放哪：云机 `~/backups/multica-r308-20261219T173659Z/`（全库 dump、globals.sql、configs.tgz、docker-state.txt，12-19 17:36 UTC 快照）；服务器 `/root/backups/multica-r308-20261219T173659Z/`（只放 configs.tgz 和 globals.sql，服务器盘放不下全库）。窗口里另做「除 task_message 数据外」的回滚 dump（约 310MB）：`pg_dump -Fc -Z3 --exclude-table-data=task_message`，放服务器 `/root/backups/<日期>/`（写生产，需 owner 点头）。29GB 附件卷升级不碰，不备份；要保险就窗口前一周用限速 rsync 拉到云机（方案见 308 第三轮第 7 节，未启动）。
    - 旧镜像必须留：服务器 `multica-final-{server,web}:0.9.0-kun.20261114.1`，另有 `/opt/d21-release` 的镜像 tar 和旧 CLI；不 prune。上线用镜像 `ghcr.io/kkunkunya/multica-{backend,web}:sha-76a3c2e2e5903dd31f13c0706a88158793b4aec9`（分支 `kun-patches-v0.17.0` 的最终提交）。
-   - 回退 A（首选，约 2 分钟，估计）：compose 镜像改回旧 tag 并重建。**实测**：已升级的副本库上用旧版服务端（同源码 7ddb48cd2 在云机自行编译，不是生产镜像本身）密码登录、读写评论、旧 daemon 跑完任务、用量写入均通过；限定：没起旧网页、没等到旧调度器自己的下一次汇总。回退后立刻查：登录、写一条评论、等一次定时任务、看用量表。
-   - 回退 B（A 不行再用，约 10–20 分钟，**云机副本实测 77 秒还原，生产数字为推断**）：停 backend → 现库改名 `multica_failed` → 新建库并用回滚 dump `pg_restore -j2` → 起旧镜像。代价：升级后写入的数据留在 `multica_failed`；旧 task_message 历史（6.4GB）暂时为空，要拷回约需 +5.9GB 磁盘，生产不够，需先腾空间。
-   - 回退 C（最后手段，约 2–3 小时，估计）：用云机 12-19 的全库 dump 整库还原；窗口前的数据会缺，窗口前一天建议重做。
+   - 回退顺序（前一级不行才走下一级，每级之后都做：登录、写一条评论、等一次定时任务看用量、读任务运行消息、`/health`）：**① 旧镜像顶回 → ② 原地降级 → ③ 带空 task_message 的 dump 还原 → ④ 云机快照**。
+   - ① 旧镜像顶回（约 2 分钟，估计）：compose 镜像改回旧 tag 并重建，不动库。**实测**（云机副本，旧服务端是同源码 7ddb48cd2 自行编译，非生产镜像；旧网页未起）：已升级库上登录、读写评论、旧 daemon 跑完任务、用量写入均通过。
+   - ② 原地降级（副本实测约 6 分钟，生产估计 10–20 分钟）：`task_message` 不动，其余对象全删后用回滚 dump 还原（`pg_restore -L` 清单去掉 task_message 的表/主键/索引/外键），再删孤儿行、重建外键。降级前必须先做并校验取证 dump；步骤和命令见 308 报告第五轮运行手册。降级后实测：历史 1054 条消息完整，新建任务能写入并读回 task_message。
+   - ③ 带空 task_message 的 dump 还原（副本实测 77 秒，生产估计 10–20 分钟）：停 backend → 现库改名 `multica_failed` → 新建库 `pg_restore -j2` → 起旧镜像。代价：历史任务运行消息明细为空，旧 task_message（约 6GB）留在 `multica_failed`，拷回需 +6GB 磁盘（生产不够）。
+   - ④ 云机快照（最后手段，约 2–3 小时，估计）：用云机全库 dump 整库还原；窗口前的数据会缺，窗口前一天重做增量。
+   - 升级后新数据去向：① 全保留；② 普通表和用量丢失（只在取证 dump 里），task_message 历史保留、新任务的消息被当孤儿删除；③ 全留在 `multica_failed`；④ 丢失（若先改名则在 `multica_failed`）。附件卷四种都不动，升级后新上传的文件会成为无主文件。
    - 窗口内顺序（预计不可用 10–20 分钟，建议周日北京 03:20–04:20，日期等 owner 定）：做回滚 dump → 停 backend（留 postgres）→ 执行 quarantine → 换新镜像并启动（入口自动 `migrate up`）→ 重新应用 `server/kunpatch-schema/*.sql`（幂等，保险）→ 验证：`/health` 的 commit=sha、假邮箱账号密码登录、wd-game生产 工单列表、写一条评论、触发一次定时任务、日志导出 200。
    - 判据：上线后 30 分钟内 /health 异常、登录失败、数据库报错刷屏、daemon 全部离线超 5 分钟，任一出现先 A，A 不行走 B。
-   - 磁盘：服务器根盘剩约 6.8G（93%）；上线预计再用约 1.4G，回退 B 再 +1G 会越过 95%，上线前先腾 1–2GB（清理需 owner 点头）。窗口前要做 SSH 只读预检（12 项，见 308 第三轮第 5 节）。
+   - 磁盘：服务器根盘剩约 6.8G（93%）；上线预计再用约 1.4G，②/③ 再 +1G 会越过 95%，上线前先腾 1–2GB（清理需 owner 点头）。窗口前要做 SSH 只读预检（13 项，见 308 第三轮第 5 节；第 13 项统计私有项目数及其下聊天数，不再是 0 当天告诉 PM）。
 5. 数据库注意：生产库有 262 条旧 kun 分叉迁移（编号 469–774，与官方 0.10–0.16 编号撞号但名字不同）。处理方案（在生产 dump 的副本上实测，官方 v0.17.0 迁移约 12 秒，生产预计 1–3 分钟）：这 262 条保留在 `schema_migrations` 里不删不回写（官方 migrate 对多出的版本号不报错）；旧分叉的 87 张遗留表和多余列原样留着，何时清理由 owner 定。官方迁移前必须先跑两处冲突处理（脚本在仓库 `docs/kun/upgrade-v0.17.0-quarantine.sql`，要在新镜像首次启动前执行，因为容器入口会自动 `migrate up`）：① 旧表 `chat_task_supplement`（78 行）连索引、约束改名为 `kun_legacy_chat_task_supplement`，避开官方 661 迁移的同名表；② 28 张 `origin_type='issue_draft'` 的工单，先把 (id, origin_type, origin_id) 存进 `kun_legacy_issue_origin`，再置 NULL，否则违反官方 668 迁移的校验约束。之后官方迁移从 942 条走到 1137 条（新增 195 条）。以后每次升官方版本都要先在副本上演练，新迁移可能再撞旧表名。
 6. 补丁的表和列只放 `server/kunpatch-schema/`（幂等 SQL），不新增官方编号的迁移（这个目录和 `server/kunpatch-d21-write/` 目前只在 `kun-v0.9-prod` 分支里，升级时随补丁带到新分支）。每次同步后更新 PATCHES.md。
 7. 构建后把源码 bundle 推回仓库（这次生产的源码只在旧机器上，补推才有现在的分支）。
