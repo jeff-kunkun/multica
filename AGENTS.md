@@ -6,18 +6,20 @@ Multica is a task management platform where people and agents collaborate on iss
 
 - 这是官方 [multica-ai/multica](https://github.com/multica-ai/multica)（派工单给 AI 岗的平台）的公开 fork，默认分支 `kun`。属游戏线项目，owner（kkunkunya）维护。
 - 生产：服务器 `ai-multica`，地址 `ai.ferryway.cc`，对应 Multica 工作区「wd-game生产」。不要直接动生产；改动先在 dev 验证，上线要 owner 同意。
-- 生产跑的版本：`0.9.0-kun.20261114.1`，构建提交 `7ddb48cd`；跑的分支是 `kun-v0.9-prod`（官方 v0.9.0 之上 17 个提交，只读历史，不要往里提交）。`kun` 和 `kun-main` 是旧分叉线，与生产不是同一份源码。
-- 我们相对官方的补丁：见 [PATCHES.md](PATCHES.md)（官方 v0.9.0 之上 17 个提交）。默认保留，怕影响同事；只有官方已有同等功能或查实生产无人使用才可删，删时写依据。
+- 生产跑的版本：已于 2026-12-20（UTC 06:14，停机约 40 秒）升到官方 v0.17.0 之上的补丁版，`/health` 的 commit = `76a3c2e2e5903dd31f13c0706a88158793b4aec9`，源码分支 `kun-patches-v0.17.0`（官方 v0.17.0 整树之上 17 个补丁提交加修复提交，只读历史，不要往里提交；升级下一版时从官方 tag 另起新分支）。镜像 `ghcr.io/kkunkunya/multica-{backend,web}:sha-76a3c2e2…`。升级前的旧版 `0.9.0-kun.20261114.1`（提交 `7ddb48cd`，分支 `kun-v0.9-prod`）已退役，只作回退用。`kun` 和 `kun-main` 是旧分叉线，与生产不是同一份源码。
+- 我们相对官方的补丁：见 [PATCHES.md](PATCHES.md)（17 个补丁，当前叠在官方 v0.17.0 上；原先叠在 v0.9.0 上）。默认保留，怕影响同事；只有官方已有同等功能或查实生产无人使用才可删，删时写依据。
 - 镜像构建：由 [kkunkunya/multica-image-builder](https://github.com/kkunkunya/multica-image-builder) 代为构建（本仓库 Actions 已停用）。
 - 凭据只写名字：生产 API 令牌在 Bitwarden 条目 `GAME_PROD_WD_PROD_MULTICA_KUN_TOKEN`。值不进仓库、聊天、日志。服务器登录凭据（root@159.138.120.238）：Bitwarden main 里的条目 `AI_MULTICA_ROOT_KEY`（SSH 私钥；只写名字，值绝不写）。
 
-### 跟官方更新的步骤（目标：官方 v0.17.0；方案细节见 Orca 条目 322、308，以条目为准）
+### 跟官方更新的步骤（v0.17.0 已上线；方案细节见 Orca 条目 322、308，以条目为准；下面的备份和回退是 12-20 升级时用过的做法，下次升级照此演练）
 
 1. 谁做：运维 Worker 做同步和演练；是否上线、是否新增保留补丁由 owner 定。
 2. 从官方 tag 起新分支 `kun-patches-<官方版本>`，补丁逐个 cherry-pick，提交说明写补丁编号、为什么、影响谁。官方已有同等功能才删我们的补丁，并在 PATCHES.md 写依据。不要整体 merge 官方进 `kun`（试过，303 个文件冲突、迁移全撞号）。
 3. 先 dev 后生产：先在临时实例演练，dev 验证通过再上生产，生产选在凌晨低峰（北京时间周日凌晨）。
-4. 备份和回退（方案已在云机的生产数据副本上演练，细节见 308 报告 /tmp/r308-final.txt；**生产还没升级，上线日期等 owner 定**）：
+4. 备份和回退（方案已在云机的生产数据副本上演练，细节见 308 报告 /tmp/r308-final.txt；**生产已于 2026-12-20 升级，没有退回；记录见 /tmp/r308-upgrade.txt 与条目 308**）：
    - 备份放哪：云机 `~/backups/multica-r308-20261219T173659Z/`（全库 dump、globals.sql、configs.tgz、docker-state.txt，12-19 17:36 UTC 快照）；服务器 `/root/backups/multica-r308-20261219T173659Z/`（只放 configs.tgz 和 globals.sql，服务器盘放不下全库）。窗口里另做「除 task_message 数据外」的回滚 dump（约 310MB）：`pg_dump -Fc -Z3 --exclude-table-data=task_message`，放服务器 `/root/backups/<日期>/`（写生产，需 owner 点头）。29GB 附件卷升级不碰，不备份；要保险就窗口前一周用限速 rsync 拉到云机（方案见 308 第三轮第 7 节，未启动）。
+   - 12-20 升级时的实际备份：服务器 `/root/backups/r308-upgrade-20261220/`（`pre-upgrade.dump`，不含 task_message 数据，310MB，附 .sha256、toc.txt、counts-before.txt）；云机 `~/backups/pre-upgrade-r308-20261220.dump` 已拷齐。旧版回退用的覆盖文件 `override-old.yml`、新版 `override-new.yml` 在服务器 `/root/r308-upgrade/`。
+   - **以后每次升级的做法（不要用镜像自带入口自动迁移）**：生产后端用低权限库账号 `multica_app`（非表属主、无 CREATE），新镜像入口脚本 `entrypoint.sh` 会自己跑 `./migrate up`，实测报「permission denied for schema public」后端起不来。所以：① 后端入口覆盖为 `/app/server`（直接起服务，与旧镜像一致）；② 迁移用新镜像里的 `./migrate up`，以高权限账号 `multica` 单独跑（一次性容器，网络 `multica_default`）；③ 迁移新建的表不会授权给 `multica_app`，迁移后必须补授权（`grants.sql`：public 全部表 SELECT/INSERT/UPDATE/DELETE，`schema_migrations` 只读，序列 SELECT/USAGE，函数 EXECUTE；并设 `ALTER DEFAULT PRIVILEGES`；不给 CREATE，不改成高权限账号跑服务）；④ 用 `override-new.yml` 叠在原 5 个 compose 文件之后重建 backend/frontend，只动这两个容器。前面「窗口内顺序」里的「入口自动 migrate up」以此处为准。
    - 旧镜像必须留：服务器 `multica-final-{server,web}:0.9.0-kun.20261114.1`，另有 `/opt/d21-release` 的镜像 tar 和旧 CLI；不 prune。上线用镜像 `ghcr.io/kkunkunya/multica-{backend,web}:sha-76a3c2e2e5903dd31f13c0706a88158793b4aec9`（分支 `kun-patches-v0.17.0` 的最终提交）。
    - 回退顺序（前一级不行才走下一级，每级之后都做：登录、写一条评论、等一次定时任务看用量、读任务运行消息、`/health`）：**① 旧镜像顶回 → ② 原地降级 → ③ 带空 task_message 的 dump 还原 → ④ 云机快照**。
    - ① 旧镜像顶回（约 2 分钟，估计）：compose 镜像改回旧 tag 并重建，不动库。**实测**（云机副本，旧服务端是同源码 7ddb48cd2 自行编译，非生产镜像；旧网页未起）：已升级库上登录、读写评论、旧 daemon 跑完任务、用量写入均通过。

@@ -1,7 +1,8 @@
 # 我们相对官方的补丁清单
 
-基线：官方 `v0.9.0`（`8cd8a2db9`）。生产（`ai.ferryway.cc`，构建 `7ddb48cd`，版本 `0.9.0-kun.20261114.1`）= 官方 v0.9.0 之上正好 17 个提交，源码在分支 `kun-v0.9-prod`。
-查看：先 `git fetch` 官方的 tag，再 `git log --oneline v0.9.0..origin/kun-v0.9-prod`。
+现状：生产（`ai.ferryway.cc`）已于 2026-12-20 升到官方 `v0.17.0` 之上的补丁版，`/health` 的 commit = `76a3c2e2e`，源码分支 `kun-patches-v0.17.0`，镜像 `sha-76a3c2e2e5903dd31f13c0706a88158793b4aec9`。17 个补丁全部保留并移植。
+原基线（已退役，仅供对照）：官方 `v0.9.0`（`8cd8a2db9`）；旧生产（构建 `7ddb48cd`，版本 `0.9.0-kun.20261114.1`）= v0.9.0 之上 17 个提交，分支 `kun-v0.9-prod`。
+查看：先 `git fetch` 官方的 tag，再 `git log --oneline v0.17.0..origin/kun-patches-v0.17.0`（旧线：`v0.9.0..origin/kun-v0.9-prod`）。
 
 怎么读：
 - 「改了什么」来自提交标题、提交说明、改动文件清单（Orca 条目 322 盘点，已用提交实测）；没有依据的写「待补」，不猜。
@@ -36,12 +37,13 @@
 | 权限测试（无编号） | `b702a54a1` | 跨工作区读与链接边界的测试（3 个文件） | 同上 | 开发 | **保留**，随上面两条 |
 | 发布修正（无编号） | `7ddb48cd2` | 关闭官方桌面自动更新、关闭「已完成任务过期」（10 个文件，+113/-34） | 无记录（提交说明、`docs/self-hosted-release.md`、GitHub 的 PR 和 issue 都只写了做什么，没写原因；文档只说「本发行版用 ai.ferryway.cc/download 提供审核过的下载」）| 桌面用户 | **保留**（PM 12-19 定）；重新构建桌面包时要带上 |
 
-## 移植到 v0.17.0（在云机副本上演练；生产还没升级，日期等 owner 定）
+## 移植到 v0.17.0（先在云机副本上演练，生产已于 2026-12-20 升级）
 
 - 分支：`kun-patches-v0.17.0`（本仓库）。结构：以 `kun-v0.9-prod` 末端 `7ddb48cd2` 为父，放官方 v0.17.0 整树（`.github/workflows` 保持原样，因为推送令牌没有 workflow 权限），之后 17 个补丁提交加修复提交。最终提交 `76a3c2e2e`。
 - 最终镜像：`ghcr.io/kkunkunya/multica-{backend,web}:sha-76a3c2e2e5903dd31f13c0706a88158793b4aec9`（由 `kkunkunya/multica-image-builder` 构建，两个 job 成功）。上线用这个 sha，不用早先的 `116418ea3`、`a1c3e1022`、`b3a6a0231`。
 - 结果：17 个提交全部保留并移植，0 个删除，所以本表目前没有「删除依据」要写。先前的 cherry-pick 试探里 3 个干净贴上（16、21、13）、14 个有冲突，冲突都已手工解决并由编译/类型检查逐个验证。
 - 验证环境：云机上的生产 dump 副本（生产没碰）。除标明外都是实测。
+- 生产升级（2026-12-20 UTC 06:14，停机约 40 秒，没有退回）：先跑隔离脚本，再用新镜像 `./migrate up` 以高权限账号单独迁移（942→1137 条），重新应用 `server/kunpatch-schema/*.sql`，补授权给低权限账号 `multica_app`；后端入口覆盖为 `/app/server` 直接起服务，因为镜像自带入口会自己迁移、低权限账号没有 CREATE 会起不来。以后每次升级照此做，细则见 [AGENTS.md](AGENTS.md)「跟官方更新的步骤」。备份：服务器 `/root/backups/r308-upgrade-20261220/pre-upgrade.dump`（不含 task_message 数据）和云机 `~/backups/pre-upgrade-r308-20261220.dump`。
 
 | 补丁 | 移植状态 / 冲突 | 验证结果 |
 |---|---|---|
